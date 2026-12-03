@@ -22,6 +22,14 @@ afterEach(() => {
 })
 
 describe('CloudVault application entry and authentication', () => {
+  it('keeps the public sign-in form available while session refresh is pending', async () => {
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(() => {}) as never)
+    renderApp('/login')
+
+    expect(await screen.findByRole('heading', { name: 'Sign in to CloudVault' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Work email')).toBeVisible()
+  })
+
   it('sends unauthenticated visitors from a protected route to sign in', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(new Error('No active session'))
     renderApp('/documents')

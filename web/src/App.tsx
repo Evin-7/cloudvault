@@ -36,14 +36,19 @@ function exclusiveDateEnd(value: string) {
 
 function App() {
   const [ready, setReady] = useState(false)
+  const location = useLocation()
   const accessToken = useAuth((state) => state.accessToken)
   const setSession = useAuth((state) => state.setSession)
   const clear = useAuth((state) => state.clear)
   const queryClient = useQueryClient()
   useEffect(() => {
-    api.post<AuthResponse>('/auth/refresh').then(({ data }) => setSession(data)).catch(() => clear()).finally(() => setReady(true))
+    api.post<AuthResponse>('/auth/refresh').then(({ data }) => setSession(data)).catch(() => {
+      // A late refresh failure must not clear a session created by a concurrent sign-in.
+      if (!useAuth.getState().accessToken) clear()
+    }).finally(() => setReady(true))
   }, [clear, setSession])
-  if (!ready) return <div className="boot-screen"><Cloud size={25} /><span>Opening your workspace</span><LoaderCircle className="spin" size={17} /></div>
+  const isPublicEntry = location.pathname === '/login' || location.pathname === '/register'
+  if (!ready && !isPublicEntry) return <div className="boot-screen"><Cloud size={25} /><span>Opening your workspace</span><LoaderCircle className="spin" size={17} /></div>
   return <ConfirmationProvider><FormValidation /><Routes>
     <Route path="/login" element={accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage />} />
     <Route path="/register" element={!registrationEnabled ? <Navigate to="/login" replace /> : accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage register />} />

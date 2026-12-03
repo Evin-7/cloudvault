@@ -9,7 +9,7 @@ RUN ./mvnw -B -ntp package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy AS runtime
 WORKDIR /app
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65 -XX:InitialRAMPercentage=10 -Djava.security.egd=file:/dev/./urandom"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=10 -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"
 COPY --from=build --chown=10001:10001 /workspace/target/quarkus-app/ ./quarkus-app/
 USER 10001:10001
 EXPOSE 8080

@@ -23,6 +23,7 @@ const navItems = [
 ]
 const DashboardCharts = lazy(() => import('./DashboardCharts'))
 const DASHBOARD_DATE_LABEL = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date()).toUpperCase()
+const registrationEnabled = import.meta.env.DEV || import.meta.env.VITE_REGISTRATION_ENABLED === 'true'
 
 function exclusiveDateEnd(value: string) {
   const [year, month, day] = value.split('-').map(Number)
@@ -41,7 +42,7 @@ function App() {
   if (!ready) return <div className="boot-screen"><Cloud size={25} /><span>Opening your workspace</span><LoaderCircle className="spin" size={17} /></div>
   return <Routes>
     <Route path="/login" element={accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage />} />
-    <Route path="/register" element={accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage register />} />
+    <Route path="/register" element={!registrationEnabled ? <Navigate to="/login" replace /> : accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage register />} />
     <Route element={accessToken ? <Workspace onLogout={() => { clear(); queryClient.clear() }} /> : <Navigate to="/login" replace />}>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<DashboardPage />} />
@@ -82,12 +83,12 @@ function AuthPage({ register = false }: { register?: boolean }) {
     } finally { setBusy(false) }
   }
   return <main className="auth-shell">
-    <section className="auth-brand"><div className="brand-mark large"><Cloud size={25} strokeWidth={2.2} /></div><div><strong>CloudVault</strong><span>DOCUMENT WORKSPACE</span></div>
+    <section className="auth-brand"><img className="auth-logo" src="/cloudvault-logo.png" alt="CloudVault" /><div className="auth-brand-tagline">DOCUMENT WORKSPACE</div>
       <div className="auth-message"><span className="eyebrow">A calmer way to manage work</span><h1>Documents, in their right place.</h1><p>Keep your team’s important files organized, secure, and ready when you need them.</p><div className="trust-note"><ShieldCheck size={17} /> Private by design. Built for teams.</div></div>
       <div className="auth-foot">A portfolio project · CloudVault 1.0</div>
     </section>
     <section className="auth-form-wrap"><form className="auth-form" onSubmit={submit}>
-      <div className="mobile-brand"><span className="brand-mark"><Cloud size={22} /></span><strong>CloudVault</strong></div>
+      <div className="mobile-brand"><img className="mobile-brand-logo" src="/cloudvault-logo.png" alt="CloudVault" /></div>
       <span className="eyebrow">{register ? 'Create a workspace' : 'Welcome back'}</span>
       <h2>{register ? 'Start your workspace' : 'Sign in to CloudVault'}</h2>
       <p className="muted">{register ? 'A secure home for your team’s files.' : 'Enter your details to access your documents.'}</p>
@@ -97,7 +98,7 @@ function AuthPage({ register = false }: { register?: boolean }) {
       <label>Password<input name="password" type="password" required minLength={8} placeholder="At least 8 characters" autoComplete={register ? 'new-password' : 'current-password'} /></label>
       {error && <div className="form-error" role="alert">{error}</div>}
       <button className="button primary full" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : register ? 'Create workspace' : 'Sign in'}<ChevronRight size={16} /></button>
-      <p className="switch-auth">{register ? 'Already have an account?' : 'New to CloudVault?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create a workspace'}</Link></p>
+      {registrationEnabled && <p className="switch-auth">{register ? 'Already have an account?' : 'New to CloudVault?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create a workspace'}</Link></p>}
       <div className="auth-safe"><ShieldCheck size={16} /> Your files are stored in a private workspace.</div>
     </form></section>
   </main>
@@ -127,13 +128,13 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
   }, [])
   return <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
-      <Link className="brand" to="/dashboard"><span className="brand-mark"><Cloud size={21} strokeWidth={2.2} /></span><span className="brand-name">CloudVault<small>WORKSPACE</small></span></Link>
+      <Link className="brand" to="/dashboard" aria-label="CloudVault dashboard"><img className="brand-logo" src="/cloudvault-logo.png" alt="CloudVault" /><span className="brand-mark brand-mark-compact" aria-hidden="true"><Cloud size={21} strokeWidth={2.2} /></span></Link>
       <div className="workspace-switch" aria-label="Current workspace"><span className="workspace-avatar">{initials(user?.organizationName || 'CV')}</span><span className="workspace-meta"><b>{user?.organizationName || 'My workspace'}</b><small>Team workspace</small></span></div>
       <nav className="side-nav" aria-label="Main navigation">
         {['Workspace', 'Lifecycle', 'Administration'].map((group) => <div className="nav-group" key={group}><p className="nav-caption">{group}</p>{navItems.filter((item) => item.group === group).map(({ label, path, icon: Icon }) => <NavLink key={path} to={path} title={collapsed ? label : undefined} onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === 'Trash' && (trashCount.data ?? 0) > 0 && <span className="nav-count">{trashCount.data}</span>}</NavLink>)}</div>)}
       </nav>
       <div className="storage-card"><div className="storage-heading"><span><HardDrive size={15} /> Storage</span><span className="storage-percent">{dashboard.data ? `${Math.min(100, Math.round(dashboard.data.storageUsedBytes / Math.max(1, dashboard.data.storageLimitBytes) * 100))}%` : '—'}</span></div><div className="storage-track"><i style={{ width: `${dashboard.data ? Math.min(100, Math.round(dashboard.data.storageUsedBytes / Math.max(1, dashboard.data.storageLimitBytes) * 100)) : 0}%` }} /></div><p>{dashboard.data ? `${formatBytes(dashboard.data.storageUsedBytes)} of ${formatBytes(dashboard.data.storageLimitBytes)} used` : dashboard.isLoading ? 'Loading storage…' : 'Storage status unavailable'}</p><Link to="/settings#workspace" className="storage-link" onClick={() => setMobileOpen(false)}>Manage storage <ChevronRight size={13} /></Link></div>
-      <div className="sidebar-bottom"><a className="nav-link" href="/q/swagger-ui/" target="_blank" rel="noreferrer"><CircleHelp size={17} /><span>API documentation</span></a><button className="nav-link" onClick={() => setCollapsed((value) => !value)}><PanelLeftClose size={17} /><span>Collapse sidebar</span></button></div>
+      <div className="sidebar-bottom">{import.meta.env.DEV && <a className="nav-link" href="/q/swagger-ui/" target="_blank" rel="noreferrer"><CircleHelp size={17} /><span>API documentation</span></a>}<button className="nav-link" onClick={() => setCollapsed((value) => !value)}><PanelLeftClose size={17} /><span>Collapse sidebar</span></button></div>
     </aside>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <section className="main-column">

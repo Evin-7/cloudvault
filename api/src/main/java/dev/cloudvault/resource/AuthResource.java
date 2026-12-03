@@ -6,6 +6,7 @@ import dev.cloudvault.dto.AuthView;
 import dev.cloudvault.dto.ChangePasswordRequest;
 import dev.cloudvault.dto.LoginRequest;
 import dev.cloudvault.dto.RegisterRequest;
+import dev.cloudvault.exception.ApiException;
 import dev.cloudvault.service.AuthService;
 import dev.cloudvault.service.CurrentActor;
 import io.quarkus.security.Authenticated;
@@ -29,9 +30,13 @@ public class AuthResource {
     @Inject CurrentActor actor;
     @ConfigProperty(name = "cloudvault.refresh.secure", defaultValue = "false") boolean secureCookie;
     @ConfigProperty(name = "cloudvault.refresh.days", defaultValue = "14") int refreshDays;
+    @ConfigProperty(name = "cloudvault.auth.registration-enabled", defaultValue = "true") boolean registrationEnabled;
 
     @POST @Path("/register") @Consumes(MediaType.APPLICATION_JSON)
-    public Response register(@Valid RegisterRequest request) { return issue(auth.register(request)); }
+    public Response register(@Valid RegisterRequest request) {
+        if (!registrationEnabled) throw new ApiException(Response.Status.FORBIDDEN, "Workspace registration is disabled");
+        return issue(auth.register(request));
+    }
 
     @POST @Path("/login") @Consumes(MediaType.APPLICATION_JSON)
     public Response login(@Valid LoginRequest request) { return issue(auth.login(request)); }

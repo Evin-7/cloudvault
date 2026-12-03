@@ -9,16 +9,23 @@ flowchart TB
     State[Zustand auth state + TanStack Query]
   end
   UI --> State
-  UI -->|HTTP /api/v1, Bearer access token, refresh cookie| Proxy[Nginx]
-  Proxy -->|same-origin API| API[Quarkus REST]
+  UI -->|HTTPS /api/v1, Bearer access token, refresh cookie| Vercel[Vercel static hosting + external rewrite]
+  Vercel -->|same-origin proxy path, including upload body| Render[Render Docker service]
+  Render --> API[Quarkus REST]
   API --> Resource[Resource layer: auth, documents, folders, users, settings]
   Resource --> Service[Transactional services]
   Service --> Repo[Panache + EntityManager]
-  Repo --> DB[(PostgreSQL 17)]
+  Repo --> DB[(Neon PostgreSQL over TLS)]
   Service --> Storage[ObjectStorage abstraction]
   Storage --> S3[AWS SDK v2 S3Client / S3Presigner]
-  S3 --> Store[(Bucket-scoped local SeaweedFS or private AWS S3)]
+  S3 --> Store[(Private AWS S3 in production)]
   Scheduler[Quarkus Scheduler] --> Service
+  subgraph Local development
+    Browser[Browser] -->|/api/v1| Nginx[Nginx]
+    Nginx --> LocalAPI[Quarkus REST]
+    LocalAPI --> LocalDB[(PostgreSQL)]
+    LocalAPI --> LocalStore[(SeaweedFS S3 API)]
+  end
 ```
 
 ## Backend layers
@@ -34,7 +41,7 @@ The database is authoritative for organization ownership and document metadata. 
 
 ## Request lifecycle
 
-1. The browser calls the same-origin Nginx API path. Nginx enforces an IP threshold on login and forwards API traffic to Quarkus.
+1. In production, the browser calls a same-origin `/api` URL on Vercel, which rewrites the request to Render. This keeps refresh cookies first-party and avoids routing file bodies through serverless functions. Locally, Nginx forwards the same API path and enforces an IP threshold on login.
 2. Quarkus verifies the access JWT issuer/signature/expiry. `CurrentActor` reads signed UUID identity claims and reloads active user/workspace records.
 3. A resource validates the request and calls a service that scopes reads and writes to the actor's organization.
 4. Metadata operations run in Hibernate/JTA transactions; storage operations are explicit and use compensating cleanup or a deletion queue where a cross-system transaction is impossible.
@@ -48,7 +55,7 @@ There is no distributed transaction between PostgreSQL and S3. The upload resour
 
 - Quarkus REST + blocking JDBC is intentionally simple for this small portfolio workload. File bytes stream from object storage; API nodes do not persist uploaded content.
 - JWT access tokens avoid a database lookup on every API request, but deactivated users can retain access until their 15-minute token expires. Refresh is blocked after the account is inactive.
-- The browser keeps access tokens in memory for a smaller exposure window; refresh rotation uses an HttpOnly cookie. SameSite and CORS rules mitigate cross-site use. A future cross-site deployment needs an explicit CSRF token strategy.
+- The browser keeps access tokens in memory for a smaller exposure window; refresh rotation uses an HttpOnly cookie. SameSite and the same-origin production route reduce cross-site exposure. If the frontend and API are split across sites in the future, add an explicit CSRF token strategy before changing the cookie to `SameSite=None`.
 - PostgreSQL serializes storage-quota checks per workspace. This avoids simultaneous uploads exceeding the configured quota without introducing a distributed lock service.
 - Login throttle rows store SHA-256 email identifiers, not raw emails. Nginx applies a second per-IP threshold. Production still needs a managed edge/WAF policy, logging/alerting, and trusted proxy configuration.
 - Local SeaweedFS is an S3-compatible single-node development service, not a substitute for production IAM, lifecycle tiering, replication, or disaster-recovery configuration. The local image is pinned to a release; it is selected because MinIO's historical public image could not be pulled during project verification.

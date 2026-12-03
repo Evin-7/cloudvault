@@ -22,14 +22,20 @@ Screenshots of the running application belong in [`docs/screenshots/`](docs/scre
 
 ```mermaid
 flowchart LR
-  B[Browser: React + TypeScript] -->|same-origin /api| N[Nginx]
-  N -->|REST + JWT| Q[Quarkus REST API]
-  Q -->|Hibernate ORM + Flyway| P[(PostgreSQL)]
-  Q -->|AWS SDK v2 / S3 API| S[(SeaweedFS locally or private AWS S3)]
-  Q --> H[Health, OpenAPI, scheduled retention and deletion workers]
+  B[Browser: React + TypeScript] -->|HTTPS same-origin /api| V[Vercel static app + external rewrite]
+  V -->|REST + JWT, 25 MB upload path| R[Render Quarkus REST API]
+  R -->|Hibernate ORM + Flyway over TLS| N[(Neon PostgreSQL)]
+  R -->|AWS SDK v2, private bucket| S[(AWS S3)]
+  R --> H[Health, OpenAPI, scheduled retention and deletion workers]
+  subgraph Local development
+    L[Browser] -->|/api| X[Nginx]
+    X --> Q[Quarkus REST API]
+    Q --> P[(PostgreSQL)]
+    Q --> W[(SeaweedFS S3 API)]
+  end
 ```
 
-The API is layered into resources, services, Panache entities/repositories, DTOs, storage adapters, and exception mapping. See [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), and [API](docs/API.md).
+The hosted UI keeps API calls same-origin through Vercel's external rewrite. That preserves the existing HttpOnly `SameSite=Lax` refresh cookie and sends file uploads directly through the proxy rather than a Vercel function. Local development continues to use Nginx, PostgreSQL and SeaweedFS. The API is layered into resources, services, Panache entities/repositories, DTOs, storage adapters, and exception mapping. See [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), and [API](docs/API.md).
 
 ## Run locally
 

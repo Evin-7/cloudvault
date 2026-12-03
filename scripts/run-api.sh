@@ -18,7 +18,7 @@ export DEMO_SEED_ENABLED=true
 export QUARKUS_PROFILE=dev
 export DEMO_ADMIN_EMAIL="${DEMO_ADMIN_EMAIL}"
 export DEMO_ADMIN_PASSWORD="${DEMO_ADMIN_PASSWORD}"
-export JWT_PRIVATE_KEY_LOCATION="${root}/api/jwt/private.pem"
-export JWT_PUBLIC_KEY_LOCATION="${root}/api/jwt/public.pem"
+export JWT_PRIVATE_KEY_LOCATION="file://${root}/api/jwt/private.pem"
+export JWT_PUBLIC_KEY_LOCATION="file://${root}/api/jwt/public.pem"
 export CORS_ORIGINS=http://localhost:5173
 exec ./mvnw -B quarkus:dev

@@ -29,7 +29,7 @@ Quarkus test profile uses a temporary PostgreSQL database through Dev Services/T
 - API REST Assured: organization registration, unsigned access denial, JWT access and current user, refresh rotation/reuse rejection, generic invalid login, rate-limit threshold, tenant-isolated folders, and Viewer write denial.
 - E2E Playwright: authenticated desktop and mobile dashboard, responsive overflow check at 390 × 844, document upload, image preview, byte-for-byte content download, version 2 upload, archive/restore, trash/restore/purge, and browser page-error check against the running Compose stack.
 
-The local browser stack currently uses SeaweedFS 4.56 as a pinned, single-node S3-compatible endpoint. The API's `S3ObjectStorage` adapter also accepts MinIO; MinIO is not used in the verified Compose path because the configured public container image could not be pulled from Docker Hub or Quay.
+The local browser stack currently uses SeaweedFS 4.56 as a pinned, single-node S3-compatible endpoint. The API's `S3ObjectStorage` adapter also accepts MinIO; MinIO is not used in the verified Compose path because the configured public container image could not be pulled from Docker Hub or Quay. CI creates a disposable RSA keypair for JWT tests; no signing keys are committed.
 
 ## End-to-end workflow
 

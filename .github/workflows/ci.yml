@@ -44,6 +44,13 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Generate ephemeral test JWT keys
+        working-directory: api
+        run: |
+          mkdir -p jwt
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out jwt/private.pem
+          openssl pkey -in jwt/private.pem -pubout -out jwt/public.pem
+          chmod 600 jwt/private.pem
       - run: ./mvnw -B -ntp test
         working-directory: api
 

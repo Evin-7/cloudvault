@@ -34,7 +34,7 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 public class S3ObjectStorage implements ObjectStorage {
     private static final Logger LOG = Logger.getLogger(S3ObjectStorage.class);
     @ConfigProperty(name = "cloudvault.storage.provider", defaultValue = "s3") String provider;
-    @ConfigProperty(name = "cloudvault.storage.endpoint", defaultValue = "") String endpoint;
+    @ConfigProperty(name = "cloudvault.storage.endpoint", defaultValue = "unset") String endpoint;
     @ConfigProperty(name = "cloudvault.storage.region", defaultValue = "us-east-1") String region;
     @ConfigProperty(name = "cloudvault.storage.bucket", defaultValue = "cloudvault-documents") String bucket;
     @ConfigProperty(name = "cloudvault.storage.path-style-access", defaultValue = "true") boolean pathStyle;
@@ -60,7 +60,7 @@ public class S3ObjectStorage implements ObjectStorage {
         var s3Config = S3Configuration.builder().pathStyleAccessEnabled(pathStyle).build();
         var builder = S3Client.builder().region(Region.of(region)).credentialsProvider(credentials).serviceConfiguration(s3Config);
         var signerBuilder = S3Presigner.builder().region(Region.of(region)).credentialsProvider(credentials).serviceConfiguration(s3Config);
-        if (endpoint != null && !endpoint.isBlank()) {
+        if (endpoint != null && !endpoint.isBlank() && !"unset".equalsIgnoreCase(endpoint)) {
             var uri = java.net.URI.create(endpoint);
             builder.endpointOverride(uri); signerBuilder.endpointOverride(uri);
         }

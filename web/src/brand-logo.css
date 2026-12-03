@@ -22,23 +22,38 @@
   display: grid;
 }
 
-.auth-logo {
+.auth-brand-lockup {
   position: relative;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-brand-mark {
   display: block;
-  width: clamp(190px, 21vw, 240px);
-  height: auto;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 13px;
-  background: #fff;
-  box-shadow: 0 10px 28px #11163a30;
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.auth-brand-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.auth-brand-wordmark {
+  color: #fff;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
 }
 
 .auth-brand div.auth-brand-tagline {
   z-index: 1;
   align-self: flex-start;
-  margin-top: 17px;
+  margin-top: 0;
   color: #e1e5ff;
   font-size: 9px;
   font-weight: 650;
@@ -48,13 +63,46 @@
 
 .mobile-brand-logo {
   display: block;
-  width: min(200px, 75vw);
-  height: auto;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 8px 24px #11163a24;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.password-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-form .password-control input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #7773c4;
+  cursor: pointer;
+}
+
+.password-visibility-toggle:hover {
+  background: #7773c414;
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 @media (max-width: 760px) {

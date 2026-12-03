@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, ArrowDownToLine, Bell, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Cloud, Command, Copy, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, LoaderCircle, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
+import { Archive, ArrowDownToLine, Bell, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Cloud, Command, Copy, Eye, EyeOff, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, LoaderCircle, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { api, formatBytes, initials, type AuthResponse, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSettings } from './api'
 import { useAuth } from './auth'
@@ -76,6 +76,7 @@ function App() {
 
 function AuthPage({ register = false }: { register?: boolean }) {
   const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const setSession = useAuth((state) => state.setSession)
   const navigate = useNavigate()
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -90,19 +91,19 @@ function AuthPage({ register = false }: { register?: boolean }) {
     } finally { setBusy(false) }
   }
   return <main className="auth-shell">
-    <section className="auth-brand"><img className="auth-logo" src="/cloudvault-logo.png" alt="CloudVault" /><div className="auth-brand-tagline">DOCUMENT WORKSPACE</div>
+    <section className="auth-brand"><div className="auth-brand-lockup"><img className="auth-brand-mark" src="/cloudvault-mark.png" alt="" /><div className="auth-brand-label"><span className="auth-brand-wordmark">CloudVault</span><div className="auth-brand-tagline">DOCUMENT WORKSPACE</div></div></div>
       <div className="auth-message"><span className="eyebrow">A calmer way to manage work</span><h1>Documents, in their right place.</h1><p>Keep your team’s important files organized, secure, and ready when you need them.</p><div className="trust-note"><ShieldCheck size={17} /> Private by design. Built for teams.</div></div>
       <div className="auth-foot">A portfolio project · CloudVault 1.0</div>
     </section>
     <section className="auth-form-wrap"><form className="auth-form" onSubmit={submit}>
-      <div className="mobile-brand"><img className="mobile-brand-logo" src="/cloudvault-logo.png" alt="CloudVault" /></div>
+      <div className="mobile-brand"><img className="mobile-brand-logo" src="/cloudvault-mark.png" alt="" /><strong>CloudVault</strong></div>
       <span className="eyebrow">{register ? 'Create a workspace' : 'Welcome back'}</span>
       <h2>{register ? 'Start your workspace' : 'Sign in to CloudVault'}</h2>
       <p className="muted">{register ? 'A secure home for your team’s files.' : 'Enter your details to access your documents.'}</p>
       {register && <label>Workspace name<input name="organizationName" required placeholder="Acme Studio" minLength={2} autoComplete="organization" /></label>}
       {register && <label>Your name<input name="name" required placeholder="Alex Morgan" minLength={2} autoComplete="name" /></label>}
       <label>Work email<input name="email" type="email" required placeholder="you@company.com" autoComplete="email" /></label>
-      <label>Password<input name="password" type="password" required minLength={8} placeholder="At least 8 characters" autoComplete={register ? 'new-password' : 'current-password'} /></label>
+      <label>Password<div className="password-control"><input name="password" type={showPassword ? 'text' : 'password'} required minLength={8} placeholder="At least 8 characters" autoComplete={register ? 'new-password' : 'current-password'} /><button className="password-visibility-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button></div></label>
       <button className="button primary full" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : register ? 'Create workspace' : 'Sign in'}<ChevronRight size={16} /></button>
       {registrationEnabled && <p className="switch-auth">{register ? 'Already have an account?' : 'New to CloudVault?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create a workspace'}</Link></p>}
       <div className="auth-safe"><ShieldCheck size={16} /> Your files are stored in a private workspace.</div>

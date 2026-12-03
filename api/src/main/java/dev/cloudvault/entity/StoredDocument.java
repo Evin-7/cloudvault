@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.BatchSize;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashSet;
@@ -35,7 +36,7 @@ public class StoredDocument extends PanacheEntityBase {
     @Column(name = "legal_hold", nullable = false) public boolean legalHold;
     @Column(nullable = false) public boolean starred;
     @Column(name = "retention_until") public LocalDate retentionUntil;
-    @ElementCollection(fetch = FetchType.LAZY) @CollectionTable(name = "document_tags", joinColumns = @JoinColumn(name = "document_id")) @Column(name = "tag", nullable = false, length = 50) public Set<String> tags = new LinkedHashSet<>();
+    @ElementCollection(fetch = FetchType.LAZY) @CollectionTable(name = "document_tags", joinColumns = @JoinColumn(name = "document_id")) @Column(name = "tag", nullable = false, length = 50) @BatchSize(size = 32) public Set<String> tags = new LinkedHashSet<>();
     @Column(name = "created_at", nullable = false) public Instant createdAt = Instant.now();
     @Column(name = "updated_at", nullable = false) public Instant updatedAt = Instant.now();
     @Column(name = "last_accessed_at") public Instant lastAccessedAt;

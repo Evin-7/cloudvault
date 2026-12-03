@@ -10,20 +10,42 @@ import dev.cloudvault.entity.UserAccount;
 import dev.cloudvault.exception.ApiException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
 import java.time.Instant;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @ApplicationScoped
 public class FolderService {
     @Inject AuditService audit;
+    @Inject EntityManager entityManager;
     @Transactional
     public PageResponse<FolderView> list(UUID organizationId, int page, int size) {
         long total = FolderEntity.count("organization.id = ?1", organizationId);
-        List<FolderView> folders = FolderEntity.<FolderEntity>find("organization.id = ?1 order by updatedAt desc", organizationId).page(page, size).list().stream()
-                .map(folder -> FolderView.from(folder, StoredDocument.count("organization.id = ?1 and folder.id = ?2 and status <> ?3", organizationId, folder.id, DocumentStatus.TRASHED.name()))).toList();
+        List<FolderEntity> entities = FolderEntity.<FolderEntity>find("organization.id = ?1 order by updatedAt desc", organizationId).page(page, size).list();
+        Map<UUID, Long> documentCounts = new HashMap<>();
+        if (!entities.isEmpty()) {
+            List<UUID> folderIds = entities.stream().map(folder -> folder.id).toList();
+            @SuppressWarnings("unchecked") List<Object[]> rows = entityManager.createQuery("""
+                    select document.folder.id, count(document.id)
+                    from StoredDocument document
+                    where document.organization.id = :organizationId
+                      and document.folder.id in :folderIds
+                      and document.status <> :trashed
+                    group by document.folder.id
+                    """, Object[].class)
+                    .setParameter("organizationId", organizationId)
+                    .setParameter("folderIds", folderIds)
+                    .setParameter("trashed", DocumentStatus.TRASHED.name())
+                    .getResultList();
+            for (Object[] row : rows) documentCounts.put((UUID) row[0], ((Number) row[1]).longValue());
+        }
+        List<FolderView> folders = entities.stream()
+                .map(folder -> FolderView.from(folder, documentCounts.getOrDefault(folder.id, 0L))).toList();
         return new PageResponse<>(folders, total, page, size);
     }
     @Transactional

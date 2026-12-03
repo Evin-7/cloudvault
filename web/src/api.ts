@@ -40,6 +40,7 @@ export type Dashboard = {
 export type Notification = { id: string; title: string; body: string; type: string; read: boolean; createdAt: string }
 export type NotificationPage = { page: Page<Notification>; unreadCount: number }
 export type WorkspaceSettings = { organizationName: string; theme: 'LIGHT' | 'DARK'; storageLimitBytes: number; notificationsEnabled: boolean }
+export type WorkspaceSummary = { storageUsedBytes: number; storageLimitBytes: number; trashCount: number; theme: 'LIGHT' | 'DARK' }
 export const formatBytes = (value: number) => {
   if (!value) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']

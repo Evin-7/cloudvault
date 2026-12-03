@@ -10,10 +10,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
+@BatchSize(size = 32)
 @Table(name = "users")
 public class UserAccount extends PanacheEntityBase {
     @Id public UUID id;

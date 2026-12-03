@@ -102,11 +102,9 @@ public class DocumentService {
         String order = "recent".equals(collection) ? "coalesce(d.last_accessed_at,d.created_at) DESC" : sortColumn + " " + direction;
         String query = " from documents d where " + where;
         Number count = (Number) apply(entityManager.createNativeQuery("select count(*)" + query), params).getSingleResult();
-        @SuppressWarnings("unchecked") List<UUID> ids = apply(entityManager.createNativeQuery("select d.id" + query + " order by " + order), params)
+        @SuppressWarnings("unchecked") List<StoredDocument> results = apply(entityManager.createNativeQuery("select d.*" + query + " order by " + order, StoredDocument.class), params)
                 .setFirstResult(page * size).setMaxResults(size).getResultList();
-        if (ids.isEmpty()) return new PageResponse<>(List.of(), count.longValue(), page, size);
-        Map<UUID, StoredDocument> found = documents.find("id in ?1 and organization.id = ?2", ids, organizationId).list().stream().collect(Collectors.toMap(d -> d.id, d -> d));
-        return new PageResponse<>(ids.stream().map(found::get).filter(java.util.Objects::nonNull).map(DocumentView::from).toList(), count.longValue(), page, size);
+        return new PageResponse<>(results.stream().map(DocumentView::from).toList(), count.longValue(), page, size);
     }
 
     @Transactional

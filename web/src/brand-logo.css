@@ -37,7 +37,8 @@
 
 .auth-brand div.auth-brand-tagline {
   z-index: 1;
-  align-self: center;
+  align-self: flex-start;
+  margin-top: 17px;
   color: #e1e5ff;
   font-size: 9px;
   font-weight: 650;

@@ -1,14 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { Toaster } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useState } from 'react'
 import App from './App'
 import { api } from './api'
 import { useAuth } from './auth'
+import { ConfirmationProvider } from './ui/ConfirmationDialog'
+import { useConfirmation } from './ui/useConfirmation'
 
 function renderApp(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter><Toaster position="bottom-right" /></QueryClientProvider>)
 }
 
 afterEach(() => {
@@ -26,7 +30,7 @@ describe('CloudVault application entry and authentication', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/refresh')
   })
 
-  it('shows a server supplied login error without leaving the sign-in form', async () => {
+  it('shows a safe snackbar login error without leaving the sign-in form', async () => {
     const post = vi.spyOn(api, 'post')
       .mockRejectedValueOnce(new Error('No active session'))
       .mockRejectedValueOnce({ response: { data: { message: 'Email or password is incorrect' } } })
@@ -37,7 +41,37 @@ describe('CloudVault application entry and authentication', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'incorrect-password' } })
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Email or password is incorrect')
+    expect(await screen.findByText('We could not verify those details. Check your email and password, then try again.')).toBeInTheDocument()
+    expect(document.querySelector('.form-error')).not.toBeInTheDocument()
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+  })
+
+  it('uses one snackbar and focuses an invalid field without browser validation copy', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(new Error('No active session'))
+    renderApp('/login')
+    await screen.findByRole('heading', { name: 'Sign in to CloudVault' })
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    const email = screen.getByLabelText('Work email')
+    expect(email).toHaveAttribute('aria-invalid', 'true')
+    expect(email).toHaveFocus()
+    expect(await screen.findByText('Please complete the required fields and try again.')).toBeInTheDocument()
+    expect(document.querySelector('.form-error')).not.toBeInTheDocument()
+  })
+})
+
+function ConfirmationHarness() {
+  const confirm = useConfirmation()
+  const [result, setResult] = useState('')
+  return <><button onClick={async () => setResult(await confirm({ title: 'Delete item?', description: 'This cannot be undone.', destructive: true }) ? 'confirmed' : 'cancelled')}>Open confirmation</button><span>{result}</span></>
+}
+
+describe('shared confirmation dialog', () => {
+  it('confirms through the accessible dialog instead of a browser prompt', async () => {
+    render(<ConfirmationProvider><ConfirmationHarness /></ConfirmationProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Open confirmation' }))
+    expect(await screen.findByRole('alertdialog', { name: 'Delete item?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('confirmed')).toBeInTheDocument()
   })
 })

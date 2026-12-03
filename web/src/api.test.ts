@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatBytes, initials } from './api'
+import { api, formatBytes, initials } from './api'
 import { normalizeApiError } from './lib/apiErrors'
 
 describe('CloudVault display helpers', () => {
@@ -15,6 +15,10 @@ describe('CloudVault display helpers', () => {
 })
 
 describe('API error normalization', () => {
+  it('caps API request duration so unavailable services do not leave the UI loading forever', () => {
+    expect(api.defaults.timeout).toBe(30_000)
+  })
+
   it.each([
     [400, 'That request could not be completed. Check the information and try again.'],
     [401, 'Your session expired. Sign in again to continue.'],

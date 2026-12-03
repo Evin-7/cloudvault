@@ -231,7 +231,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
       const body = new FormData(); body.append('file', file)
       setUploadProgress(0)
       const notificationId = feedback.loading(`Uploading ${file.name}…`)
-      try { await api.post('/documents', body, { onUploadProgress: (event) => { if (event.total) setUploadProgress(Math.round(event.loaded * 100 / event.total)) } }); feedback.success(`${file.name} uploaded`, notificationId); void queryClient.invalidateQueries(); }
+      try { await api.post('/documents', body, { timeout: 120_000, onUploadProgress: (event) => { if (event.total) setUploadProgress(Math.round(event.loaded * 100 / event.total)) } }); feedback.success(`${file.name} uploaded`, notificationId); void queryClient.invalidateQueries(); }
       catch (error) { feedback.error(error, `Could not upload ${file.name}. Please try again.`, notificationId) }
     }
     setUploadProgress(null); if (fileInput.current) fileInput.current.value = ''

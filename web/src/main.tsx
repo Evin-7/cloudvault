@@ -4,6 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { BrowserRouter } from 'react-router-dom'
 import { feedback } from './lib/feedback'
 import './index.css'
+import './loading.css'
 import './brand-logo.css'
 import App from './App.tsx'
 import { ThemeAwareToaster } from './ui/ThemeAwareToaster'

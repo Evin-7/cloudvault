@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Dashboard } from './api'
+import { LoadingState } from './ui/LoadingState'
 
 const categoryColors = ['#6964d8', '#a39ff2', '#68b6a1', '#efb454', '#db8396']
 
@@ -17,7 +18,7 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
           <option value={3}>Last 3 months</option><option value={6}>Last 6 months</option><option value={12}>Last 12 months</option>
         </select>
       </div>
-      {loading ? <div className="chart-skeleton" /> : data?.monthlyUploads.length ? <div className="chart-area">
+      {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : data?.monthlyUploads.length ? <div className="chart-area">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data.monthlyUploads} margin={{ top: 12, right: 4, left: -20, bottom: 0 }}>
             <defs><linearGradient id="uploadGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6964d8" stopOpacity={.22} /><stop offset="95%" stopColor="#6964d8" stopOpacity={0} /></linearGradient></defs>
@@ -31,7 +32,7 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
     </section>
     <section className="panel breakdown-panel">
       <div className="panel-heading"><div><h2>By category</h2><p>Document distribution</p></div><Link className="text-link" to="/documents">Browse</Link></div>
-      {loading ? <div className="chart-skeleton" /> : data?.categoryCounts.length ? <>
+      {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : data?.categoryCounts.length ? <>
         <div className="donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart>
           <Pie data={data.categoryCounts} dataKey="count" nameKey="name" innerRadius={57} outerRadius={77} paddingAngle={4} stroke="none">
             {data.categoryCounts.map((item, index) => <Cell key={item.name} fill={categoryColors[index % categoryColors.length]} />)}

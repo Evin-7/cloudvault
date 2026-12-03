@@ -1,0 +1,9 @@
+.loading-state{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:var(--muted-strong,#858696);font-size:var(--text-sm);font-weight:500;vertical-align:middle}
+.loading-state .spin{flex:none;color:var(--primary)}
+.loading-state-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.loading-state-chart-content{display:flex;width:100%;height:190px;margin-top:18px}
+.loading-state-grid{display:flex;grid-column:1/-1;width:100%;min-height:220px}
+.loading-state-panel{display:flex;width:100%;min-height:150px}
+.loading-state-table{display:flex;width:100%;min-height:54px}
+.loading-state-inline{font-size:var(--text-xs)}
+.loading-state-content{display:flex;width:100%;min-height:140px}

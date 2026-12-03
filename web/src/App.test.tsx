@@ -26,7 +26,7 @@ describe('CloudVault application entry and authentication', () => {
     vi.spyOn(api, 'post').mockReturnValue(new Promise(() => {}) as never)
     renderApp('/login')
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to CloudVault' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByLabelText('Work email')).toBeVisible()
   })
 
@@ -34,7 +34,7 @@ describe('CloudVault application entry and authentication', () => {
     vi.spyOn(api, 'post').mockRejectedValue(new Error('No active session'))
     renderApp('/documents')
 
-    expect(await screen.findByRole('heading', { name: 'Sign in to CloudVault' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith('/auth/refresh')
   })
 
@@ -44,7 +44,7 @@ describe('CloudVault application entry and authentication', () => {
       .mockRejectedValueOnce({ response: { data: { message: 'Email or password is incorrect' } } })
     renderApp('/login')
 
-    await screen.findByRole('heading', { name: 'Sign in to CloudVault' })
+    await screen.findByRole('heading', { name: 'Sign in' })
     fireEvent.change(screen.getByLabelText('Work email'), { target: { value: 'person@example.test' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'incorrect-password' } })
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
@@ -57,7 +57,7 @@ describe('CloudVault application entry and authentication', () => {
   it('uses one snackbar and focuses an invalid field without browser validation copy', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(new Error('No active session'))
     renderApp('/login')
-    await screen.findByRole('heading', { name: 'Sign in to CloudVault' })
+    await screen.findByRole('heading', { name: 'Sign in' })
     fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
 
     const email = screen.getByLabelText('Work email')

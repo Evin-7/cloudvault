@@ -25,12 +25,6 @@ services:
     ports: ["127.0.0.1:8333:8333"]
     volumes: ["seaweed-data:/data"]
     secrets: [seaweed_s3_config]
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9333/cluster/status || exit 1"]
-      interval: 10s
-      timeout: 3s
-      start_period: 20s
-      retries: 12
     deploy:
       resources:
         limits: { memory: 768M }
@@ -67,7 +61,8 @@ services:
       - jwt_public_key
     depends_on:
       postgres: { condition: service_healthy }
-      seaweedfs: { condition: service_healthy }
+      # API readiness performs an S3 bucket probe; start the emulator first and let that probe gate readiness.
+      seaweedfs: { condition: service_started }
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/q/ready || exit 1"]
       interval: 15s

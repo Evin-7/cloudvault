@@ -20,7 +20,7 @@ Updated: 2026-12-03 (Asia/Kolkata)
 - [x] `docker compose config --quiet` passed.
 - [x] Frontend typecheck, lint, four Vitest tests, and production build passed. Build reported a 615 KB main JS chunk before the production split review.
 - [x] API integration suite: 5 REST Assured tests passed against temporary PostgreSQL, including refresh reuse, throttling, tenant isolation, and Viewer permissions.
-- [x] Docker image builds and Compose health checks, including migrations and SeaweedFS bucket readiness. The running local stack is healthy at the time of this report.
+- [x] Docker image builds and Compose health checks, including migrations and SeaweedFS bucket readiness. PostgreSQL, API, and web use Compose health checks; API readiness probes the SeaweedFS-backed S3 bucket. The running local stack is healthy at the time of this report.
 - [x] Real browser workflow on desktop/mobile; actual screenshots saved under `docs/screenshots/`. Mobile viewport was 390 × 844 and passed a document-width overflow assertion.
 - [x] Full generated-file upload/download/preview/version/archive/trash/restore/purge workflow through the browser and local S3 service.
 - [ ] Git secret scan, final Git review, GitHub repository verification, push, and remote CI result review.

@@ -13,7 +13,7 @@ async function signIn(page: Page) {
   await page.goto('/login')
   const loginResponse = page.waitForResponse((response) => response.url().endsWith('/api/v1/auth/login') && response.request().method() === 'POST')
   await page.getByLabel('Work email').fill(email)
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
   const response = await loginResponse
   expect(response.ok()).toBeTruthy()

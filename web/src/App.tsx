@@ -92,8 +92,7 @@ function AuthPage({ register = false }: { register?: boolean }) {
   }
   return <main className="auth-shell">
     <section className="auth-brand"><div className="auth-brand-lockup"><img className="auth-brand-mark" src="/cloudvault-mark.png" alt="" /><div className="auth-brand-label"><span className="auth-brand-wordmark">CloudVault</span><div className="auth-brand-tagline">DOCUMENT WORKSPACE</div></div></div>
-      <div className="auth-message"><span className="eyebrow">A calmer way to manage work</span><h1>Documents, in their right place.</h1><p>Keep your team’s important files organized, secure, and ready when you need them.</p><div className="trust-note"><ShieldCheck size={17} /> Private by design. Built for teams.</div></div>
-      <div className="auth-foot">A portfolio project · CloudVault 1.0</div>
+      <div className="auth-message"><span className="eyebrow">A calmer way to manage work</span><h1>Documents, in their right place.</h1><p>Keep your team’s important files organized, secure, and ready when you need them.</p></div>
     </section>
     <section className="auth-form-wrap"><form className="auth-form" onSubmit={submit}>
       <div className="mobile-brand"><img className="mobile-brand-logo" src="/cloudvault-mark.png" alt="" /><strong>CloudVault</strong></div>
@@ -103,7 +102,7 @@ function AuthPage({ register = false }: { register?: boolean }) {
       {register && <label>Workspace name<input name="organizationName" required placeholder="Acme Studio" minLength={2} autoComplete="organization" /></label>}
       {register && <label>Your name<input name="name" required placeholder="Alex Morgan" minLength={2} autoComplete="name" /></label>}
       <label>Work email<input name="email" type="email" required placeholder="you@company.com" autoComplete="email" /></label>
-      <label>Password<div className="password-control"><input name="password" type={showPassword ? 'text' : 'password'} required minLength={8} placeholder="At least 8 characters" autoComplete={register ? 'new-password' : 'current-password'} /><button className="password-visibility-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button></div></label>
+      <div className="auth-password-field"><label htmlFor="auth-password">Password</label><div className="password-control"><input id="auth-password" name="password" type={showPassword ? 'text' : 'password'} required minLength={register ? 12 : undefined} placeholder={register ? 'At least 12 characters' : 'Enter your password'} autoComplete={register ? 'new-password' : 'current-password'} /><button className="password-visibility-toggle" type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}</button></div></div>
       <button className="button primary full" disabled={busy}>{busy ? <LoaderCircle size={16} className="spin" /> : register ? 'Create workspace' : 'Sign in'}<ChevronRight size={16} /></button>
       {registrationEnabled && <p className="switch-auth">{register ? 'Already have an account?' : 'New to CloudVault?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create a workspace'}</Link></p>}
       <div className="auth-safe"><ShieldCheck size={16} /> Your files are stored in a private workspace.</div>

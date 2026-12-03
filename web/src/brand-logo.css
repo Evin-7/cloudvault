@@ -74,6 +74,11 @@
   align-items: center;
 }
 
+.auth-password-field {
+  display: grid;
+  gap: 6px;
+}
+
 .auth-form .password-control input {
   width: 100%;
   padding-right: 44px;

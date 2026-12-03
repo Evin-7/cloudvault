@@ -93,19 +93,19 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     expect((await versionResponse).status()).toBe(200)
     await expect(page.getByText('v2', { exact: true })).toBeVisible()
 
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Archive' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Archive', exact: true }).click()
     await expect(page.getByText('Archived', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
     await expect(page.getByText('Active', { exact: true })).toBeVisible()
 
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Move to trash' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Move to trash', exact: true }).click()
     await expect(page.getByText('In trash', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Restore', exact: true }).click()
     await expect(page.getByText('Active', { exact: true })).toBeVisible()
-    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Move to trash' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Move to trash', exact: true }).click()
     await expect(page.getByText('In trash', { exact: true })).toBeVisible()
 
     const purge = await page.request.delete(`${baseURL}/api/v1/documents/${documentId}/purge`, {

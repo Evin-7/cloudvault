@@ -17,13 +17,13 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Sign in' }).click()
   const response = await loginResponse
   expect(response.ok()).toBeTruthy()
-  await expect(page.getByRole('heading', { name: 'Your workspace' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
   return (await response.json()).accessToken as string
 }
 
 async function waitForDashboard(page: Page) {
-  await expect(page.locator('.skeleton-number')).toHaveCount(0)
-  await expect(page.locator('.chart-skeleton')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(page.locator('.loading-state')).toHaveCount(0)
   await expect(page.locator('.storage-card p')).toContainText('of')
 }
 

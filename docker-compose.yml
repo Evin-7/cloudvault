@@ -21,7 +21,7 @@ services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.56
     restart: unless-stopped
-    command: ["mini", "-dir=/data", "-s3.config=/run/secrets/seaweed_s3_config", "-bucket=${S3_BUCKET:-cloudvault-documents}"]
+    command: ["mini", "-dir=/data", "-s3.config=/run/secrets/seaweed_s3_config", "-bucket=${S3_BUCKET:-cloudvault-documents}", "-webdav=false", "-admin.ui=false"]
     ports: ["127.0.0.1:8333:8333"]
     volumes: ["seaweed-data:/data"]
     secrets: [seaweed_s3_config]

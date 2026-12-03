@@ -90,6 +90,11 @@ jobs:
             docs/screenshots/*.png
             web/test-results/
           if-no-files-found: ignore
+      - name: Diagnose stack startup failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --no-color --tail=250 api seaweedfs postgres web
       - name: Stop test stack
         if: always()
         run: docker compose down

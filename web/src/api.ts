@@ -1,0 +1,49 @@
+import axios from 'axios'
+import { useAuth } from './auth'
+
+export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api/v1', withCredentials: true })
+let refreshInFlight: Promise<string | null> | null = null
+api.interceptors.request.use((config) => {
+  const token = useAuth.getState().accessToken
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+api.interceptors.response.use((response) => response, async (error: unknown) => {
+  if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error
+  const original = error.config
+  if (!original || original.url?.includes('/auth/')) throw error
+  if (original.headers?.['x-cloudvault-retried']) throw error
+  original.headers['x-cloudvault-retried'] = 'true'
+  refreshInFlight ??= api.post<AuthResponse>('/auth/refresh').then(({ data }) => {
+    useAuth.getState().setSession(data)
+    return data.accessToken
+  }).catch(() => { useAuth.getState().clear(); return null }).finally(() => { refreshInFlight = null })
+  const token = await refreshInFlight
+  if (!token) throw error
+  original.headers.Authorization = `Bearer ${token}`
+  return api(original)
+})
+
+export type User = { id: string; name: string; email: string; role: string; organizationName: string }
+export type AuthResponse = { accessToken: string; expiresIn: number; user: User }
+export type DocumentItem = {
+  id: string; name: string; description?: string; contentType: string; size: number; status: 'ACTIVE' | 'ARCHIVED' | 'TRASHED'
+  category?: string; folderId?: string; createdAt: string; createdBy?: string; starred: boolean; legalHold: boolean; retentionUntil?: string; tags: string[]; version?: number
+}
+export type VersionItem = { id: string; versionNumber: number; name: string; contentType: string; size: number; checksum: string; createdBy: string; createdAt: string }
+export type Page<T> = { items: T[]; total: number; page: number; size: number }
+export type Folder = { id: string; name: string; parentId?: string; documentCount: number; updatedAt: string }
+export type Dashboard = {
+  totalDocuments: number; activeDocuments: number; archivedDocuments: number; storageUsedBytes: number; storageLimitBytes: number
+  totalUsers: number; recentDocuments: DocumentItem[]; monthlyUploads: { month: string; count: number }[]; categoryCounts: { name: string; count: number }[]; fileTypeCounts: { name: string; count: number }[]
+}
+export type Notification = { id: string; title: string; body: string; type: string; read: boolean; createdAt: string }
+export type NotificationPage = { page: Page<Notification>; unreadCount: number }
+export type WorkspaceSettings = { organizationName: string; theme: 'LIGHT' | 'DARK'; storageLimitBytes: number; notificationsEnabled: boolean }
+export const formatBytes = (value: number) => {
+  if (!value) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1)
+  return `${(value / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`
+}
+export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()

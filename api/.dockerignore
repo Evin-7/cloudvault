@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+jwt/
+*.pem
+**/target/
+**/.quarkus/
+.idea/
+.vscode/
+.git/

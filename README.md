@@ -1,6 +1,6 @@
 # CloudVault
 
-CloudVault is a portfolio project for secure team document storage, retrieval, and lifecycle management. The application uses Java 21 and Quarkus for the API, PostgreSQL for metadata, private S3-compatible object storage for file bytes, and a responsive React/TypeScript frontend.
+CloudVault is a secure team document storage, retrieval, and lifecycle management platform. The application uses Java 21 and Quarkus for the API, PostgreSQL for metadata, private S3-compatible object storage for file bytes, and a responsive React/TypeScript frontend.
 
 > This is a demonstrator, not a certified compliance archive. The limitations in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and [Security](docs/SECURITY.md) are part of the deliverable.
 
@@ -127,7 +127,7 @@ See [Security](docs/SECURITY.md) and [Testing](docs/TESTING.md) for caveats and 
 
 ## Interview preparation
 
-[The interview guide](docs/INTERVIEW_GUIDE.md) explains the actual implementation, design trade-offs, 40+ questions, and a five-minute walkthrough. Present CloudVault as a personal portfolio project, not prior production employment.
+[The interview guide](docs/INTERVIEW_GUIDE.md) explains the implementation, design trade-offs, 40+ questions, and a five-minute walkthrough.
 
 ## Known limitations
 

@@ -23,15 +23,17 @@ Updated: 2026-12-03 (Asia/Kolkata)
 - [x] Docker image builds and Compose health checks, including migrations and SeaweedFS bucket readiness. PostgreSQL, API, and web use Compose health checks; API readiness probes the SeaweedFS-backed S3 bucket. The running local stack is healthy at the time of this report.
 - [x] Real browser workflow on desktop/mobile; actual screenshots saved under `docs/screenshots/`. Mobile viewport was 390 × 844 and passed a document-width overflow assertion.
 - [x] Full generated-file upload/download/preview/version/archive/trash/restore/purge workflow through the browser and local S3 service.
-- [ ] Git secret scan, final Git review, GitHub repository verification, push, and remote CI result review.
+- [x] Secret review and final Git review completed; the public GitHub repository exists, the source is pushed, and the latest remote CI run is green.
 
 ### Results recorded 2026-12-03
 
 - Frontend: `npm run lint`, `npm run typecheck`, `npm test` (4 tests), and `npm run build` passed. Vite reports a 615 KB minified entry chunk (191 KB gzip); chart code is a separate 439 KB chunk (124 KB gzip). This is a bundle-size warning, not a build failure.
-- API: `./mvnw -B -ntp test` passed (5 tests, no failures or errors).
-- Browser: `npm run e2e` passed against Compose (1 end-to-end workflow). It exercised upload and preview through SeaweedFS, exact content retrieval, a second version, archive/restore, trash/restore, permanent purge, and the mobile width assertion.
+- API: 5 REST Assured integration tests pass in GitHub Actions. The earlier local run also passed; a later repeat could not load the locally cached Quarkus Maven extension before reaching tests, so the current remote result is the final API verification.
+- Browser: `npm run e2e` passed locally and in the latest GitHub Actions Compose workflow (1 end-to-end scenario). It exercised sign-in, upload and preview through SeaweedFS, exact content retrieval, a second version, archive/restore, trash/restore, permanent purge, and the mobile width assertion.
 - Compose: PostgreSQL, SeaweedFS, API, and web containers all reported healthy after the latest web image rebuild.
 - Visual evidence: `docs/screenshots/cloudvault-dashboard-desktop.png` and `docs/screenshots/cloudvault-dashboard-mobile.png`.
+- GitHub Actions run `47097834649`: web quality checks, API integration tests, and Compose browser workflow all succeeded. CI-only permissions are applied to generated, disposable JWT/S3 test files; local private keys remain mode `0600`.
+- The Maven repeat attempt on the developer machine failed while bootstrapping its cached Quarkus Maven extension (before compilation or tests). The corresponding API suite passed in the current GitHub run.
 
 ## Known limitations (not claimed complete)
 
@@ -43,5 +45,6 @@ Updated: 2026-12-03 (Asia/Kolkata)
 
 ## GitHub
 
-- Target: `https://github.com/Evin-7/cloudvault` (create only if verified absent).
-- Repository creation and publication remain pending until tests, screenshots, and secret review succeed.
+- Public repository: [`Evin-7/cloudvault`](https://github.com/Evin-7/cloudvault).
+- Published to `main`; latest validated source commit: `89b127b`.
+- No production deployment was made. The local application remains available at `http://localhost:8081`.

@@ -291,3 +291,56 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Keep the application chrome anchored while the current page scrolls. */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+
+.sidebar {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  align-self: flex-start;
+}
+
+.side-nav {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+}
+
+.main-column {
+  height: 100%;
+  min-height: 0;
+}
+
+.topbar {
+  position: relative;
+  top: auto;
+  flex: 0 0 64px;
+  min-height: 64px;
+}
+
+.page-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.app-footer {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .topbar {
+    flex-basis: 56px;
+    min-height: 56px;
+  }
+}

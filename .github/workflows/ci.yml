@@ -71,6 +71,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: ./scripts/dev-setup.sh
+      - name: Allow the container to read its ephemeral S3 config
+        run: |
+          # dev-setup.sh generates one-time local/CI credentials; GitHub's Docker UID mapping
+          # otherwise makes the host-owned 0600 secret unreadable inside SeaweedFS.
+          chmod 644 storage/seaweedfs/s3.json
       - run: docker compose up --build --wait
       - name: Exercise upload, preview, versions, and lifecycle
         working-directory: web

@@ -20,6 +20,7 @@ export function normalizeApiError(error: unknown, fallback?: string): string {
   if (axios.isAxiosError(error)) {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return 'The request timed out. Please try again.'
     const status = error.response?.status
+    if (status === 401 && error.config?.url?.includes('/auth/login')) return 'Email or password is incorrect. Check your details and try again.'
     if (status) return statusMessages[status] ?? (status >= 500 ? statusMessages[500] : 'The request could not be completed. Please try again.')
     return 'Unable to reach CloudVault. Check your connection and try again.'
   }

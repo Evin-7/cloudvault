@@ -36,6 +36,11 @@ async function assertRetentionLayout(page: Page, expectedColumns?: number) {
       const { left, top, right, bottom, width, height } = element.getBoundingClientRect()
       return { left, top, right, bottom, width, height }
     }
+    const required = <T extends Element>(card: Element, selector: string) => {
+      const element = card.querySelector<T>(selector)
+      if (!element) throw new Error(`Retention card is missing ${selector}`)
+      return element
+    }
 
     return {
       pageWidth: window.innerWidth,
@@ -44,15 +49,15 @@ async function assertRetentionLayout(page: Page, expectedColumns?: number) {
       contentScrollWidth: document.querySelector<HTMLElement>('.retention-page')?.scrollWidth ?? 0,
       gridColumns: grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 0,
       cards: cards.map((card) => {
-        const field = card.querySelector<HTMLElement>('.retention-field')!
-        const input = card.querySelector<HTMLInputElement>('.retention-days-input')!
-        const suffix = card.querySelector<HTMLElement>('.retention-input-row > :last-child')!
-        const checkbox = card.querySelector<HTMLInputElement>('.switch-label input')!
-        const checkboxText = card.querySelector<HTMLElement>('.switch-label span')!
-        const footer = card.querySelector<HTMLElement>('.retention-card-footer')!
-        const button = card.querySelector<HTMLButtonElement>('.retention-save-button')!
-        const icon = card.querySelector<HTMLElement>('.retention-icon')!
-        const title = card.querySelector<HTMLElement>('.retention-title h2')!
+        const field = required<HTMLElement>(card, '.retention-field')
+        const input = required<HTMLInputElement>(card, '.retention-days-input')
+        const suffix = required<HTMLElement>(card, '.retention-input-row > :last-child')
+        const checkbox = required<HTMLInputElement>(card, '.switch-label input')
+        const checkboxText = required<HTMLElement>(card, '.switch-label span')
+        const footer = required<HTMLElement>(card, '.retention-card-footer')
+        const button = required<HTMLButtonElement>(card, '.retention-save-button')
+        const icon = required<HTMLElement>(card, '.retention-icon')
+        const title = required<HTMLElement>(card, '.retention-title h2')
         return {
           card: rect(card),
           display: getComputedStyle(card).display,

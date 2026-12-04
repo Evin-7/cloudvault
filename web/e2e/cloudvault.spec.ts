@@ -124,6 +124,7 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     const versionResponse = page.waitForResponse((response) => response.url().includes(`/api/v1/documents/${documentId}/versions`) && response.request().method() === 'POST')
     const versionInput = page.locator('input[type="file"]').last()
     await versionInput.setInputFiles({ name: fileName, mimeType: 'image/png', buffer: versionBytes })
+    await page.getByRole('button', { name: 'Upload new version' }).click()
     expect((await versionResponse).status()).toBe(200)
     await expect(page.getByText('v2', { exact: true })).toBeVisible()
 

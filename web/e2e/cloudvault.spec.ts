@@ -70,8 +70,10 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     await expect(page.getByRole('link', { name: new RegExp(folderName) })).toBeVisible()
 
     await page.getByRole('link', { name: 'All documents' }).click()
+    await page.getByRole('button', { name: 'Upload files' }).click()
     const uploadResponse = page.waitForResponse((response) => response.url().endsWith('/api/v1/documents') && response.request().method() === 'POST')
     await page.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: 'image/png', buffer: tinyPng })
+    await page.getByRole('button', { name: 'Upload 1 file', exact: true }).click()
     const uploaded = await uploadResponse
     expect(uploaded.status()).toBe(201)
     documentId = (await uploaded.json()).id as string

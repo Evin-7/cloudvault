@@ -46,7 +46,7 @@ async function assertRetentionLayout(page: Page, expectedColumns?: number) {
       cards: cards.map((card) => {
         const field = card.querySelector<HTMLElement>('.retention-field')!
         const input = card.querySelector<HTMLInputElement>('.retention-days-input')!
-        const suffix = card.querySelector<HTMLElement>('.retention-input-row small')!
+        const suffix = card.querySelector<HTMLElement>('.retention-input-row > :last-child')!
         const checkbox = card.querySelector<HTMLInputElement>('.switch-label input')!
         const checkboxText = card.querySelector<HTMLElement>('.switch-label span')!
         const footer = card.querySelector<HTMLElement>('.retention-card-footer')!

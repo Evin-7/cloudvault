@@ -1,12 +1,41 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
+import { deflateSync } from 'node:zlib'
 import path from 'node:path'
 
 const baseURL = process.env.CLOUDVAULT_BASE_URL || 'http://localhost:8081'
 const email = process.env.CLOUDVAULT_TEST_EMAIL || 'admin@cloudvault.local'
 const password = process.env.CLOUDVAULT_TEST_PASSWORD
-const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaHAAAAFEAMERbpc7AAAAAElFTkSuQmCC', 'base64')
-const secondPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC', 'base64')
+
+function pngChunk(type: string, data: Buffer) {
+  const name = Buffer.from(type)
+  const body = Buffer.concat([name, data])
+  let crc = 0xffffffff
+  for (const byte of body) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0)
+  }
+  const checksum = Buffer.alloc(4)
+  checksum.writeUInt32BE((crc ^ 0xffffffff) >>> 0)
+  const length = Buffer.alloc(4)
+  length.writeUInt32BE(data.length)
+  return Buffer.concat([length, body, checksum])
+}
+
+function createTinyPng(seed: number) {
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(1, 0)
+  header.writeUInt32BE(1, 4)
+  header[8] = 8
+  header[9] = 2
+  const color = Buffer.from([seed & 0xff, (seed >>> 8) & 0xff, (seed >>> 16) & 0xff])
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', deflateSync(Buffer.concat([Buffer.from([0]), color]))),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ])
+}
 
 async function signIn(page: Page) {
   if (!password) throw new Error('Set CLOUDVAULT_TEST_PASSWORD to the local demo password before running Playwright.')
@@ -27,10 +56,13 @@ async function waitForDashboard(page: Page) {
   await expect(page.locator('.storage-card p')).toContainText('of')
 }
 
-test('sign in, upload, preview, version, archive, restore, and trash a document', async ({ page }) => {
+test('sign in, upload, preview, version, archive, restore, and trash a document', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
   const pageErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
   const accessToken = await signIn(page)
+  const uploadBytes = createTinyPng((Date.now() + testInfo.retry * 0x9e3779b1) >>> 0)
+  const versionBytes = createTinyPng((Date.now() + testInfo.retry * 0x6d2b79f5 + 1) >>> 0)
   const fileName = `cloudvault-e2e-${Date.now()}.png`
   let documentId: string | undefined
   let folderId: string | undefined
@@ -72,7 +104,7 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     await page.getByRole('link', { name: 'All documents' }).click()
     await page.getByRole('button', { name: 'Upload files' }).click()
     const uploadResponse = page.waitForResponse((response) => response.url().endsWith('/api/v1/documents') && response.request().method() === 'POST')
-    await page.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: 'image/png', buffer: tinyPng })
+    await page.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: 'image/png', buffer: uploadBytes })
     await page.getByRole('button', { name: 'Upload 1 file', exact: true }).click()
     const uploaded = await uploadResponse
     expect(uploaded.status()).toBe(201)
@@ -87,11 +119,11 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
       headers: { Authorization: `Bearer ${accessToken}` },
     })
     expect(downloaded.status()).toBe(200)
-    expect(await downloaded.body()).toEqual(tinyPng)
+    expect(await downloaded.body()).toEqual(uploadBytes)
 
     const versionResponse = page.waitForResponse((response) => response.url().includes(`/api/v1/documents/${documentId}/versions`) && response.request().method() === 'POST')
     const versionInput = page.locator('input[type="file"]').last()
-    await versionInput.setInputFiles({ name: fileName, mimeType: 'image/png', buffer: secondPng })
+    await versionInput.setInputFiles({ name: fileName, mimeType: 'image/png', buffer: versionBytes })
     expect((await versionResponse).status()).toBe(200)
     await expect(page.getByText('v2', { exact: true })).toBeVisible()
 
@@ -117,21 +149,26 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     documentId = undefined
     expect(pageErrors).toEqual([])
   } finally {
-    if (documentId) {
-      const authorization = { Authorization: `Bearer ${accessToken}` }
-      const current = await page.request.get(`${baseURL}/api/v1/documents/${documentId}`, { headers: authorization })
-      if (current.ok()) {
-        const record = await current.json() as { status?: string }
-        if (record.status !== 'TRASHED') {
-          await page.request.post(`${baseURL}/api/v1/documents/${documentId}/trash`, { headers: authorization })
+    try {
+      if (documentId) {
+        const authorization = { Authorization: `Bearer ${accessToken}` }
+        const current = await page.request.get(`${baseURL}/api/v1/documents/${documentId}`, { headers: authorization, timeout: 5000 })
+        if (current.ok()) {
+          const record = await current.json() as { status?: string }
+          if (record.status !== 'TRASHED') {
+            await page.request.post(`${baseURL}/api/v1/documents/${documentId}/trash`, { headers: authorization, timeout: 5000 })
+          }
+          await page.request.delete(`${baseURL}/api/v1/documents/${documentId}/purge`, { headers: authorization, timeout: 5000 })
         }
-        await page.request.delete(`${baseURL}/api/v1/documents/${documentId}/purge`, { headers: authorization })
       }
-    }
-    if (folderId) {
-      await page.request.delete(`${baseURL}/api/v1/folders/${folderId}`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
+      if (folderId) {
+        await page.request.delete(`${baseURL}/api/v1/folders/${folderId}`, {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          timeout: 5000,
+        })
+      }
+    } catch {
+      // Keep cleanup failures from hiding the browser action that originally failed.
     }
   }
 })

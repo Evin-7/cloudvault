@@ -861,7 +861,7 @@ function RetentionEditor({ category, existing, busy, onSave }: { category: strin
   }
   return <FormProvider {...form}><form className="panel retention-card" noValidate onSubmit={form.handleSubmit(submit)}>
     <div className="retention-card-header"><div className="retention-icon"><Clock3 size={18} /></div><div className="retention-title"><h2>{category}</h2></div></div>
-    <FormField name="days" label="Archive after">{({ id, invalid, describedBy }) => <span className="retention-input-row"><Input id={id} {...form.register('days', { valueAsNumber: true })} className="retention-days-input" type="number" min={1} max={36500} required aria-invalid={invalid || undefined} aria-describedby={describedBy} /><span>days</span></span>}</FormField>
+    <FormField name="days" label="Archive after" className="retention-field">{({ id, invalid, describedBy }) => <span className="retention-input-row"><Input id={id} {...form.register('days', { valueAsNumber: true })} className="retention-days-input" type="number" min={1} max={36500} required aria-invalid={invalid || undefined} aria-describedby={describedBy} /><span>days</span></span>}</FormField>
     <label className="switch-label"><input {...form.register('enabled')} type="checkbox" /><span>Enable automatic archiving</span></label>
     <div className="retention-card-footer"><Button type="submit" variant="secondary" className="retention-save-button" disabled={busy || !form.formState.isValid || !form.formState.isDirty || form.formState.isSubmitting} loading={busy || form.formState.isSubmitting} loadingLabel="Saving policy"><Check size={14} /> Save policy</Button></div>
   </form></FormProvider>

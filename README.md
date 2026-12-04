@@ -16,7 +16,7 @@ CloudVault is a secure team document storage, retrieval, and lifecycle managemen
 
 ## Screenshots
 
-Screenshots of the running application belong in [`docs/screenshots/`](docs/screenshots/). They are captured during final browser verification; no mock dashboard images are presented as live results.
+Browser QA captures are written to the ignored `web/test-results/screenshots/` directory so generated images do not accumulate in the source repository.
 
 ## Architecture
 

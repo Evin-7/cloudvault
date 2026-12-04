@@ -75,12 +75,35 @@ function ConfirmationHarness() {
   return <><button onClick={async () => setResult(await confirm({ title: 'Delete item?', description: 'This cannot be undone.', destructive: true }) ? 'confirmed' : 'cancelled')}>Open confirmation</button><span>{result}</span></>
 }
 
+function AsyncConfirmationHarness({ onConfirm }: { onConfirm: () => Promise<void> }) {
+  const confirm = useConfirmation()
+  const [result, setResult] = useState('')
+  return <><button onClick={async () => setResult(await confirm({ title: 'Move to trash?', description: 'Move report.pdf to trash? You can restore it later.', variant: 'danger', onConfirm }) ? 'confirmed' : 'cancelled')}>Open async confirmation</button><span>{result}</span></>
+}
+
 describe('shared confirmation dialog', () => {
   it('confirms through the accessible dialog instead of a browser prompt', async () => {
     render(<ConfirmationProvider><ConfirmationHarness /></ConfirmationProvider>)
     fireEvent.click(screen.getByRole('button', { name: 'Open confirmation' }))
     expect(await screen.findByRole('alertdialog', { name: 'Delete item?' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByText('confirmed')).toBeInTheDocument()
+  })
+
+  it('keeps the icon beside the heading and prevents duplicate submits while saving', async () => {
+    let finishAction: (() => void) | undefined
+    const onConfirm = vi.fn(() => new Promise<void>((resolve) => { finishAction = resolve }))
+    render(<ConfirmationProvider><AsyncConfirmationHarness onConfirm={onConfirm} /></ConfirmationProvider>)
+    fireEvent.click(screen.getByRole('button', { name: 'Open async confirmation' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Move to trash?' })
+    const heading = dialog.querySelector('.cv-dialog__heading-row')
+    expect(heading?.querySelector('.cv-confirmation-icon')).toBeInTheDocument()
+    expect(heading?.querySelector('.cv-dialog__heading')).toBeInTheDocument()
+    const confirmButton = screen.getByRole('button', { name: 'Continue' })
+    fireEvent.click(confirmButton)
+    expect(confirmButton).toBeDisabled()
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    finishAction?.()
     expect(await screen.findByText('confirmed')).toBeInTheDocument()
   })
 })

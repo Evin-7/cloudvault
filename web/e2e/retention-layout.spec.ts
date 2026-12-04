@@ -23,7 +23,7 @@ async function setSidebarCollapsed(page: Page, collapsed: boolean) {
   const shell = page.locator('.app-shell')
   const isCollapsed = await shell.evaluate((element) => element.classList.contains('sidebar-collapsed'))
   if (isCollapsed !== collapsed) {
-    await page.locator('.sidebar-bottom .nav-link').click()
+    await page.locator('.sidebar-bottom button.nav-link').click()
     await page.waitForTimeout(260)
   }
 }

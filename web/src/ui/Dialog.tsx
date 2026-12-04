@@ -11,6 +11,7 @@ export function Dialog({
   onOpenChange,
   title,
   description,
+  headingIcon,
   size = 'md',
   alertDialog = false,
   preventClose = false,
@@ -21,6 +22,7 @@ export function Dialog({
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  headingIcon?: ReactNode
   size?: DialogSize
   alertDialog?: boolean
   preventClose?: boolean
@@ -32,9 +34,12 @@ export function Dialog({
       <DialogPrimitive.Overlay className="cv-dialog__overlay" />
       <DialogPrimitive.Content role={alertDialog ? 'alertdialog' : 'dialog'} className={clsx('cv-dialog__content', `cv-dialog__content--${size}`, className)}>
         <header className="cv-dialog__header">
-          <div className="cv-dialog__heading">
-            <DialogPrimitive.Title className="cv-dialog__title">{title}</DialogPrimitive.Title>
-            {description && <DialogPrimitive.Description className="cv-dialog__description">{description}</DialogPrimitive.Description>}
+          <div className={clsx('cv-dialog__heading-row', headingIcon && 'has-heading-icon')}>
+            {headingIcon}
+            <div className="cv-dialog__heading">
+              <DialogPrimitive.Title className="cv-dialog__title">{title}</DialogPrimitive.Title>
+              {description && <DialogPrimitive.Description className="cv-dialog__description">{description}</DialogPrimitive.Description>}
+            </div>
           </div>
           <DialogPrimitive.Close asChild>
             <button type="button" className="cv-dialog__close" aria-label="Close dialog" disabled={preventClose}><X size={17} aria-hidden="true" /></button>

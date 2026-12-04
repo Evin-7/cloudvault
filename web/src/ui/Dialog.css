@@ -39,6 +39,8 @@
   padding: 22px 24px 16px;
 }
 
+.cv-dialog__heading-row { display: flex; min-width: 0; align-items: flex-start; gap: 12px; }
+.cv-dialog__heading-row.has-heading-icon { width: 100%; }
 .cv-dialog__heading { min-width: 0; }
 .cv-dialog__title { margin: 0; color: var(--ink); font-size: 19px; font-weight: 650; letter-spacing: -.25px; }
 .cv-dialog__description { margin: 6px 0 0; color: var(--muted-strong); font-size: var(--text-sm-plus); line-height: 1.5; }
@@ -49,10 +51,13 @@
 .cv-dialog-form { display: grid; min-height: 0; gap: 16px; padding: 0 24px 22px; overflow-y: auto; }
 .cv-dialog__footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 4px; }
 .cv-dialog__footer > .ui-button { display: inline-flex; flex: 0 0 auto; flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: center; width: auto; min-width: 0; min-height: 40px; height: 40px; padding-inline: 14px; border-radius: var(--radius-control); white-space: nowrap; }
-.cv-confirmation-content { padding: 0 24px 22px; overflow-y: auto; }
-.cv-confirmation-icon { display: grid; width: 40px; height: 40px; place-items: center; margin-bottom: 17px; border-radius: var(--radius-control); background: var(--primary-tint); color: var(--primary); }
-.cv-confirmation-icon.is-destructive { background: var(--danger-tint); color: var(--danger); }
-.cv-confirmation-content .cv-dialog__footer { padding-top: 0; }
+.cv-confirmation-dialog { padding: 0; overflow-y: auto; }
+.cv-confirmation-dialog .cv-dialog__header { padding: 22px 24px 18px; }
+.cv-confirmation-icon { display: grid; width: 40px; height: 40px; flex: 0 0 40px; place-items: center; border-radius: var(--radius-control); background: var(--warning-tint); color: var(--warning); }
+.cv-confirmation-icon.is-warning { background: var(--warning-tint); color: var(--warning); }
+.cv-confirmation-icon.is-danger { background: var(--danger-tint); color: var(--danger); }
+.cv-confirmation-icon.is-info { background: var(--info-tint); color: var(--info); }
+.cv-confirmation-footer { width: 100%; padding: 0 24px 22px; }
 .cv-confirmation-dialog .cv-dialog__close { display: none; }
 .cv-field { display: grid; min-width: 0; gap: 6px; color: var(--ink); font-size: var(--text-sm-plus); font-weight: 550; }
 .cv-field > small { color: var(--muted-strong); font-size: var(--text-xs); font-weight: 400; line-height: 1.4; }
@@ -83,7 +88,8 @@
   .cv-dialog__content { max-height: calc(100dvh - 32px); }
   .cv-dialog__header { padding: 20px 20px 14px; }
   .cv-dialog-form { padding: 0 20px 20px; }
-  .cv-confirmation-content { padding: 0 20px 20px; }
+  .cv-confirmation-dialog .cv-dialog__header { padding: 20px 20px 16px; }
+  .cv-confirmation-footer { padding: 0 20px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

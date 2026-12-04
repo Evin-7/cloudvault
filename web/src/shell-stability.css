@@ -1,0 +1,124 @@
+/* Shared shell and clickable-row rules. The page body scrolls inside the main
+   column while the sidebar and header remain anchored to the viewport. */
+:root {
+  --z-page: 0;
+  --z-menu: 20;
+  --z-sidebar: 30;
+  --z-popover: 40;
+  --z-overlay: 1000;
+  --z-toast: 1200;
+}
+
+#root {
+  min-width: 0;
+  min-height: 100dvh;
+}
+
+.app-shell {
+  width: 100%;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
+
+.sidebar {
+  z-index: var(--z-sidebar);
+  min-height: 0;
+}
+
+.side-nav {
+  min-height: 0;
+  overscroll-behavior-y: contain;
+}
+
+.main-column {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.topbar {
+  z-index: var(--z-menu);
+  flex: 0 0 64px;
+  min-height: 64px;
+}
+
+.page-content {
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  overscroll-behavior-y: contain;
+}
+
+.app-footer {
+  flex: 0 0 auto;
+}
+
+.header-popover {
+  z-index: var(--z-popover);
+  max-height: min(70dvh, 520px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.storage-link {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  color: var(--primary-hover);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.storage-link > span {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.storage-link > svg,
+.nav-link > svg,
+.button > svg {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+}
+
+.nav-link,
+.button,
+.storage-link,
+.profile-button,
+.text-link {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.page-enter {
+  animation: page-appearance 120ms ease-out both;
+}
+
+@keyframes page-appearance {
+  from { opacity: .92; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .topbar {
+    flex-basis: 56px;
+    min-height: 56px;
+  }
+}

@@ -8,6 +8,7 @@ import '@fontsource-variable/noto-sans/wght.css'
 import './index.css'
 import './loading.css'
 import './brand-logo.css'
+import './shell-stability.css'
 import App from './App.tsx'
 import { ThemeAwareToaster } from './ui/ThemeAwareToaster'
 

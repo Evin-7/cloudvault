@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, t
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Archive, ArrowDownToLine, Bell, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Cloud, Command, Copy, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
-import { api, formatBytes, initials, type AuthResponse, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSettings, type WorkspaceSummary } from './api'
+import { Archive, ArrowDownToLine, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Command, Copy, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
+import { api, formatBytes, initials, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSummary } from './api'
 import { useAuth } from './auth'
 import { feedback } from './lib/feedback'
 import { ConfirmationProvider } from './ui/ConfirmationDialog'
@@ -20,6 +20,9 @@ import { UploadFilesDialog } from './ui/UploadFilesDialog'
 import { IconButton } from './ui/IconButton'
 import { Button } from './ui/Button'
 import { UsersPage } from './UsersPage'
+import { BrandLogo } from './ui/BrandLogo'
+import SettingsPage from './SettingsPage'
+import { applyPersonalThemePreference, getPersonalThemePreference } from './themePreference'
 
 const navItems = [
   { label: 'Overview', path: '/dashboard', icon: Home, group: 'Workspace' },
@@ -43,6 +46,11 @@ function useWorkspaceSummary() {
     queryFn: async () => (await api.get<WorkspaceSummary>('/workspace/summary')).data,
     staleTime: 60_000,
   })
+}
+
+function SettingsRoute() {
+  const workspaceSummary = useWorkspaceSummary()
+  return <SettingsPage workspaceTheme={workspaceSummary.data?.theme} />
 }
 
 function exclusiveDateEnd(value: string) {
@@ -72,8 +80,8 @@ export default function AuthenticatedApp() {
       <Route path="users" element={<RequireRoles roles={['ADMIN', 'MANAGER']}><UsersPage /></RequireRoles>} />
       <Route path="activity" element={<RequireRoles roles={['ADMIN', 'MANAGER']}><ActivityPage /></RequireRoles>} />
       <Route path="retention" element={<RequireRoles roles={['ADMIN', 'MANAGER']}><RetentionPage /></RequireRoles>} />
-      <Route path="profile" element={<SettingsPage />} />
-      <Route path="settings" element={<SettingsPage />} />
+      <Route path="profile" element={<SettingsRoute />} />
+      <Route path="settings" element={<SettingsRoute />} />
       <Route path="unauthorized" element={<UnauthorizedPage />} />
       <Route path="*" element={<NotFound />} />
     </Route>
@@ -88,44 +96,72 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
+  const [activeHeaderPopover, setActiveHeaderPopover] = useState<'notifications' | 'profile' | null>(null)
+  const notificationsWrapRef = useRef<HTMLDivElement>(null)
+  const profileWrapRef = useRef<HTMLDivElement>(null)
+  const notificationsTriggerRef = useRef<HTMLButtonElement>(null)
+  const profileTriggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const current = navItems.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
   const workspaceSummary = useWorkspaceSummary()
-  const notifications = useQuery({ queryKey: ['notifications', 'header'], queryFn: async () => (await api.get<NotificationPage>('/notifications', { params: { page: 0, size: 8 } })).data, enabled: notificationsOpen })
+  const notifications = useQuery({ queryKey: ['notifications', 'header'], queryFn: async () => (await api.get<NotificationPage>('/notifications', { params: { page: 0, size: 8 } })).data, enabled: activeHeaderPopover === 'notifications' })
   const notificationRead = useMutation({ mutationFn: (id: string) => api.post(`/notifications/${id}/read`), onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }) })
   const notificationsReadAll = useMutation({ mutationFn: () => api.post('/notifications/read-all'), onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }) })
   useEffect(() => {
-    if (!workspaceSummary.data?.theme) return
-    const theme = workspaceSummary.data.theme.toLowerCase()
-    globalThis.document.documentElement.dataset.theme = theme
-    try { localStorage.setItem('cloudvault-theme', theme) } catch { /* Theme still applies for this session. */ }
-  }, [workspaceSummary.data?.theme])
+    const personalPreference = getPersonalThemePreference(user?.id)
+    if (personalPreference) applyPersonalThemePreference(personalPreference)
+    else if (workspaceSummary.data?.theme) globalThis.document.documentElement.dataset.theme = workspaceSummary.data.theme.toLowerCase()
+
+    const systemTheme = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!systemTheme) return
+    const applySystemPreference = () => {
+      if (getPersonalThemePreference(user?.id) === 'system') applyPersonalThemePreference('system')
+    }
+    systemTheme.addEventListener?.('change', applySystemPreference)
+    return () => systemTheme.removeEventListener?.('change', applySystemPreference)
+  }, [user?.id, workspaceSummary.data?.theme])
   useEffect(() => {
     function onKey(event: KeyboardEvent) { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); setTimeout(() => searchRef.current?.focus(), 40) } }
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
   }, [])
+  useEffect(() => {
+    if (!activeHeaderPopover) return
+    function onPointerDown(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return
+      if (notificationsWrapRef.current?.contains(event.target) || profileWrapRef.current?.contains(event.target)) return
+      setActiveHeaderPopover(null)
+    }
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      const trigger = activeHeaderPopover === 'notifications' ? notificationsTriggerRef.current : profileTriggerRef.current
+      setActiveHeaderPopover(null)
+      trigger?.focus()
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onEscape)
+    return () => { document.removeEventListener('pointerdown', onPointerDown); document.removeEventListener('keydown', onEscape) }
+  }, [activeHeaderPopover])
   return <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
-      <Link className="brand" to="/dashboard" aria-label="CloudVault dashboard"><img className="brand-logo" src="/cloudvault-logo.png" alt="CloudVault" /><span className="brand-mark brand-mark-compact" aria-hidden="true"><Cloud size={21} strokeWidth={2.2} /></span></Link>
+      <Link className="brand" to="/dashboard" aria-label="CloudVault dashboard"><BrandLogo size={collapsed && !mobileOpen ? 'compact' : 'sidebar'} /></Link>
       <div className="workspace-switch" aria-label="Current workspace"><span className="workspace-avatar">{initials(user?.organizationName || 'CV')}</span><span className="workspace-meta"><b>{user?.organizationName || 'My workspace'}</b><small>Team workspace</small></span></div>
       <nav className="side-nav" aria-label="Main navigation">
-        {['Workspace', 'Lifecycle', 'Administration'].map((group) => <div className="nav-group" key={group}><p className="nav-caption">{group}</p>{navItems.filter((item) => item.group === group).map(({ label, path, icon: Icon }) => <NavLink key={path} to={path} title={collapsed ? label : undefined} onClick={() => setMobileOpen(false)} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === 'Trash' && (workspaceSummary.data?.trashCount ?? 0) > 0 && <span className="nav-count">{workspaceSummary.data?.trashCount}</span>}</NavLink>)}</div>)}
+        {['Workspace', 'Lifecycle', 'Administration'].map((group) => <div className="nav-group" key={group}><p className="nav-caption">{group}</p>{navItems.filter((item) => item.group === group).map(({ label, path, icon: Icon }) => <NavLink key={path} to={path} title={collapsed ? label : undefined} onClick={() => { setMobileOpen(false); setActiveHeaderPopover(null) }} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === 'Trash' && (workspaceSummary.data?.trashCount ?? 0) > 0 && <span className="nav-count">{workspaceSummary.data?.trashCount}</span>}</NavLink>)}</div>)}
       </nav>
-      <div className="storage-card"><div className="storage-heading"><span><HardDrive size={15} /> Storage</span><span className="storage-percent">{workspaceSummary.data ? `${Math.min(100, Math.round(workspaceSummary.data.storageUsedBytes / Math.max(1, workspaceSummary.data.storageLimitBytes) * 100))}%` : '—'}</span></div><div className="storage-track"><i style={{ width: `${workspaceSummary.data ? Math.min(100, Math.round(workspaceSummary.data.storageUsedBytes / Math.max(1, workspaceSummary.data.storageLimitBytes) * 100)) : 0}%` }} /></div><p>{workspaceSummary.data ? `${formatBytes(workspaceSummary.data.storageUsedBytes)} of ${formatBytes(workspaceSummary.data.storageLimitBytes)} used` : workspaceSummary.isLoading ? null : 'Storage status unavailable'}</p><Link to="/settings#workspace" className="storage-link" onClick={() => setMobileOpen(false)}>Manage storage <ChevronRight size={13} /></Link></div>
+      <div className="storage-card"><div className="storage-heading"><span><HardDrive size={15} /> Storage</span><span className="storage-percent">{workspaceSummary.data ? `${Math.min(100, Math.round(workspaceSummary.data.storageUsedBytes / Math.max(1, workspaceSummary.data.storageLimitBytes) * 100))}%` : '—'}</span></div><div className="storage-track"><i style={{ width: `${workspaceSummary.data ? Math.min(100, Math.round(workspaceSummary.data.storageUsedBytes / Math.max(1, workspaceSummary.data.storageLimitBytes) * 100)) : 0}%` }} /></div><p>{workspaceSummary.data ? `${formatBytes(workspaceSummary.data.storageUsedBytes)} of ${formatBytes(workspaceSummary.data.storageLimitBytes)} used` : workspaceSummary.isLoading ? null : 'Storage status unavailable'}</p><Link to="/settings#workspace" className="storage-link" onClick={() => setMobileOpen(false)}><span>Manage storage</span><ChevronRight size={14} aria-hidden="true" /></Link></div>
       <div className="sidebar-bottom">{import.meta.env.DEV && <a className="nav-link" href="/q/swagger-ui/" target="_blank" rel="noreferrer"><CircleHelp size={17} /><span>API documentation</span></a>}<button className="nav-link" onClick={() => setCollapsed((value) => !value)}><PanelLeftClose size={17} /><span>Collapse sidebar</span></button></div>
     </aside>
     {mobileOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
     <section className="main-column">
-      <header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><LayoutGrid size={18} /></button><div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} /><strong>{current?.label || 'CloudVault'}</strong></div><div className="topbar-actions"><button className="global-search" aria-label="Search files and folders" onClick={() => setSearchOpen(true)}><Search size={16} /><span>Search files and folders</span><kbd><Command size={11} /> K</kbd></button><div className="popover-wrap"><button className="icon-button notification-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((value) => !value)}><Bell size={17} />{(notifications.data?.unreadCount ?? 0) > 0 && <i />}</button>{notificationsOpen && <div className="header-popover notification-popover"><div className="popover-heading"><b>Notifications</b><button disabled={!notifications.data?.unreadCount || notificationsReadAll.isPending} onClick={() => notificationsReadAll.mutate()}>Mark all read</button></div>{notifications.isLoading ? null : notifications.isError ? <p className="popover-empty">Notifications could not be loaded.</p> : notifications.data?.page.items.length ? notifications.data.page.items.map((item) => <button className={`notification-item ${item.read ? '' : 'unread'}`} key={item.id} onClick={() => { if (!item.read) notificationRead.mutate(item.id) }}><span className="notification-dot" /><span><b>{item.title}</b><small>{item.body}</small><time>{new Date(item.createdAt).toLocaleString()}</time></span></button>) : <p className="popover-empty">You’re all caught up.</p>}</div>}</div><div className="topbar-divider" /><div className="popover-wrap"><button className="profile-button" aria-label="Account menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((value) => !value)}><span className="avatar">{initials(user?.name || 'CV')}</span><span className="profile-text"><b>{user?.name || 'CloudVault user'}</b><small>{user?.role || 'Member'}</small></span><ChevronDown size={14} /></button>{profileOpen && <div className="header-popover profile-popover"><div className="profile-popover-user"><span className="avatar">{initials(user?.name || 'CV')}</span><span><b>{user?.name}</b><small>{user?.email}</small></span></div><Link to="/settings" onClick={() => setProfileOpen(false)}><Users size={15} /> Profile & settings</Link><button onClick={() => { setProfileOpen(false); onLogout() }}><X size={15} /> Sign out</button></div>}</div></div></header>
+      <header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><LayoutGrid size={18} /></button><div className="breadcrumbs"><span>Workspace</span><ChevronRight size={14} /><strong>{current?.label || 'CloudVault'}</strong></div><div className="topbar-actions"><button className="global-search" aria-label="Search files and folders" onClick={() => setSearchOpen(true)}><Search size={16} /><span>Search files and folders</span><kbd><Command size={11} /> K</kbd></button><div ref={notificationsWrapRef} className="popover-wrap"><button ref={notificationsTriggerRef} className="icon-button notification-button" aria-label="Notifications" aria-controls="header-notifications-popover" aria-expanded={activeHeaderPopover === 'notifications'} onClick={() => setActiveHeaderPopover((value) => value === 'notifications' ? null : 'notifications')}><Bell size={17} />{(notifications.data?.unreadCount ?? 0) > 0 && <i />}</button>{activeHeaderPopover === 'notifications' && <div id="header-notifications-popover" className="header-popover notification-popover" role="region" aria-label="Notifications"><div className="popover-heading"><b>Notifications</b><button disabled={!notifications.data?.unreadCount || notificationsReadAll.isPending} onClick={() => { setActiveHeaderPopover(null); notificationsReadAll.mutate() }}>Mark all read</button></div>{notifications.isLoading ? <LoadingState label="Loading notifications" size={18} /> : notifications.isError ? <p className="popover-empty">Notifications could not be loaded.</p> : notifications.data?.page.items.length ? notifications.data.page.items.map((item) => <button className={`notification-item ${item.read ? '' : 'unread'}`} key={item.id} onClick={() => { setActiveHeaderPopover(null); if (!item.read) notificationRead.mutate(item.id) }}><span className="notification-dot" /><span><b>{item.title}</b><small>{item.body}</small><time>{new Date(item.createdAt).toLocaleString()}</time></span></button>) : <p className="popover-empty">You’re all caught up.</p>}</div>}</div><div className="topbar-divider" /><div ref={profileWrapRef} className="popover-wrap"><button ref={profileTriggerRef} className="profile-button" aria-label="Account menu" aria-controls="header-profile-popover" aria-expanded={activeHeaderPopover === 'profile'} onClick={() => setActiveHeaderPopover((value) => value === 'profile' ? null : 'profile')}><span className="avatar">{initials(user?.name || 'CV')}</span><span className="profile-text"><b>{user?.name || 'CloudVault user'}</b><small>{user?.role || 'Member'}</small></span><ChevronDown size={14} /></button>{activeHeaderPopover === 'profile' && <div id="header-profile-popover" className="header-popover profile-popover" role="region" aria-label="Account menu"><div className="profile-popover-user"><span className="avatar">{initials(user?.name || 'CV')}</span><span><b>{user?.name}</b><small>{user?.email}</small></span></div><Link to="/settings" onClick={() => setActiveHeaderPopover(null)}><Users size={15} /> Profile & settings</Link><button onClick={() => { setActiveHeaderPopover(null); onLogout() }}><X size={15} /> Sign out</button></div>}</div></div></header>
       <main className="page-content"><PageLoadingBoundary><Outlet /></PageLoadingBoundary></main>
       <footer className="app-footer"><span>CloudVault <b>·</b> Private workspace</span><span>Secure document management</span></footer>
     </section>
     <Dialog open={searchOpen} onOpenChange={setSearchOpen} title="Search your workspace" size="md" className="command-modal">
-      <div className="command-input"><Search size={19} /><input ref={searchRef} autoFocus placeholder="Search your workspace…" onKeyDown={(event) => { if (event.key === 'Enter') { const value = event.currentTarget.value; setSearchOpen(false); navigate('/documents?q=' + encodeURIComponent(value)) } }} /><kbd>ESC</kbd></div>
+      <div className="command-input"><Search size={19} /><input ref={searchRef} autoFocus placeholder="Search your workspace…" onKeyDown={(event) => { if (event.key === 'Enter') { const value = event.currentTarget.value; setSearchOpen(false); setActiveHeaderPopover(null); navigate('/documents?q=' + encodeURIComponent(value)) } }} /><kbd>ESC</kbd></div>
       <p className="command-label">Quick navigation</p>
-      {navItems.slice(0, 7).map(({ label, path, icon: Icon }) => <Link key={path} to={path} className="command-item" onClick={() => setSearchOpen(false)}><Icon size={16} />{label}<ChevronRight size={14} /></Link>)}
+      {navItems.slice(0, 7).map(({ label, path, icon: Icon }) => <Link key={path} to={path} className="command-item" onClick={() => { setSearchOpen(false); setActiveHeaderPopover(null) }}><Icon size={16} />{label}<ChevronRight size={14} /></Link>)}
     </Dialog>
   </div>
 }
@@ -222,23 +258,50 @@ function DocumentsPage({ collection }: { collection?: string }) {
     if (action === 'purge') {
       const document = documents[0]
       if (!document || !canPurge || document.legalHold) return
-      const accepted = await confirm({
-        title: 'Permanently delete this document?',
-        description: 'This permanently removes “' + document.name + '”. This action cannot be undone.',
+      await confirm({
+        title: 'Delete permanently?',
+        description: `Permanently delete “${document.name}”? This action cannot be undone.`,
         confirmLabel: 'Delete permanently',
-        destructive: true,
+        variant: 'danger',
+        onConfirm: async () => {
+          try {
+            await api.delete('/documents/' + document.id + '/purge')
+            void queryClient.invalidateQueries({ queryKey: ['documents'] })
+            void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+            void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
+            setSelected([])
+            feedback.success('Document permanently deleted')
+          } catch (error) {
+            feedback.error(error, 'Document could not be permanently deleted')
+            throw error
+          }
+        },
       })
-      if (!accepted) return
-      try {
-        await api.delete('/documents/' + document.id + '/purge')
-        void queryClient.invalidateQueries({ queryKey: ['documents'] })
-        void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-        void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
-        setSelected([])
-        feedback.success('Document permanently deleted')
-      } catch (error) {
-        feedback.error(error, 'Document could not be permanently deleted')
-      }
+      return
+    }
+    if (['archive', 'trash', 'restore', 'restore-trash'].includes(action)) {
+      const count = documents.length
+      const singleDocumentName = documents[0]?.name
+      const subject = count === 1 ? `“${singleDocumentName}”` : `${count} documents`
+      const title = action === 'trash'
+        ? count === 1 ? 'Move to trash?' : 'Move documents to trash?'
+        : action === 'archive'
+          ? count === 1 ? 'Archive document?' : 'Archive documents?'
+          : count === 1 ? 'Restore document?' : 'Restore documents?'
+      const description = action === 'trash'
+        ? count === 1 ? `Move ${subject} to trash? You can restore it later.` : `Move ${subject} to trash? You can restore them later.`
+        : action === 'archive'
+          ? count === 1 ? `Archive ${subject}? You can restore it later.` : `Archive ${subject}? You can restore them later.`
+          : action === 'restore-trash'
+            ? count === 1 ? `Restore ${subject} from trash? It will return to active documents.` : `Restore ${subject} from trash? They will return to active documents.`
+            : count === 1 ? `Restore ${subject} from the archive?` : `Restore ${subject} from the archive?`
+      await confirm({
+        title,
+        description,
+        confirmLabel: action === 'trash' ? 'Move to trash' : action === 'archive' ? 'Archive' : 'Restore',
+        variant: action === 'trash' ? 'danger' : 'info',
+        onConfirm: async () => { await mutation.mutateAsync({ action, ids: documents.map((document) => document.id) }) },
+      })
       return
     }
     if (action === 'copy') {
@@ -254,16 +317,6 @@ function DocumentsPage({ collection }: { collection?: string }) {
         feedback.error(error, 'Document could not be copied')
       }
       return
-    }
-    if (action === 'archive' || action === 'trash') {
-      const subject = documents.length === 1 ? '“' + documents[0].name + '”' : documents.length + ' selected documents'
-      const accepted = await confirm({
-        title: action === 'archive' ? 'Archive documents?' : 'Move documents to trash?',
-        description: (action === 'archive' ? 'Archive ' : 'Move to trash ') + subject + '? You can restore them later.',
-        confirmLabel: action === 'archive' ? 'Archive' : 'Move to trash',
-        destructive: action === 'trash',
-      })
-      if (!accepted) return
     }
     mutation.mutate({ action, ids: documents.map((document) => document.id) })
   }
@@ -507,15 +560,68 @@ function DocumentDetailsPage() {
   async function downloadVersion(version: VersionItem) { try { const { data } = await api.get(`/documents/${id}/versions/${version.versionNumber}/content`, { responseType: 'blob' }); const url = URL.createObjectURL(data); const anchor = globalThis.document.createElement('a'); anchor.href = url; anchor.download = version.name; anchor.click(); URL.revokeObjectURL(url) } catch (error) { feedback.error(error, 'This version could not be downloaded') } }
   function saveMetadata(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const values = new FormData(event.currentTarget); const rawFolder = String(values.get('folderId') || ''); const selectedFolder = rawFolder === '__unfiled__' ? '' : rawFolder; const tags = String(values.get('tags') || '').split(',').map((tag) => tag.trim()).filter(Boolean); update.mutate({ name: values.get('name'), description: values.get('description'), category: values.get('category'), folderId: selectedFolder || null, clearFolder: !selectedFolder, tags }) }
   function uploadVersion(files: FileList | null) { if (!files?.[0]) return; if (files[0].size > 25 * 1024 * 1024) { feedback.error('Files must be 25 MB or smaller'); if (fileInput.current) fileInput.current.value = ''; return } const form = new FormData(); form.append('file', files[0]); addVersion.mutate(form) }
-  async function permanentlyDelete() { if (!await confirm({ title: 'Delete this document permanently?', description: `“${document?.name}” will be removed from workspace trash and cannot be recovered.`, confirmLabel: 'Delete permanently', destructive: true })) return; try { await api.delete(`/documents/${id}/purge`); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); feedback.success('Permanent deletion queued'); navigate('/trash') } catch (error) { feedback.error(error, 'This document cannot be permanently deleted') } }
+  async function confirmLifecycleAction(action: 'archive' | 'restore' | 'trash' | 'restore-trash') {
+    if (!document || lifecycle.isPending) return
+    const subject = `“${document.name}”`
+    const prompt = action === 'trash'
+      ? { title: 'Move to trash?', description: `Move ${subject} to trash? You can restore it later.`, confirmLabel: 'Move to trash', variant: 'danger' as const }
+      : action === 'archive'
+        ? { title: 'Archive document?', description: `Archive ${subject}? You can restore it later.`, confirmLabel: 'Archive', variant: 'info' as const }
+        : action === 'restore-trash'
+          ? { title: 'Restore document?', description: `Restore ${subject} from trash? It will return to active documents.`, confirmLabel: 'Restore', variant: 'info' as const }
+          : { title: 'Restore document?', description: `Restore ${subject} from the archive?`, confirmLabel: 'Restore', variant: 'info' as const }
+    await confirm({ ...prompt, onConfirm: async () => { await lifecycle.mutateAsync(action) } })
+  }
+  async function confirmLegalHoldChange() {
+    if (!document || hold.isPending) return
+    const held = !document.legalHold
+    await confirm({
+      title: held ? 'Apply legal hold?' : 'Remove legal hold?',
+      description: held ? `Prevent “${document.name}” from being changed or deleted?` : `Allow “${document.name}” to follow normal retention and deletion rules?`,
+      confirmLabel: held ? 'Apply hold' : 'Remove hold',
+      variant: held ? 'warning' : 'danger',
+      onConfirm: async () => { await hold.mutateAsync(held) },
+    })
+  }
+  async function confirmVersionRestore(version: VersionItem) {
+    if (restoreVersion.isPending) return
+    await confirm({
+      title: `Restore version ${version.versionNumber}?`,
+      description: `Make “${version.name}” the current version? The existing version will remain in history.`,
+      confirmLabel: 'Restore version',
+      variant: 'info',
+      onConfirm: async () => { await restoreVersion.mutateAsync(version.versionNumber) },
+    })
+  }
+  async function permanentlyDelete() {
+    if (!document || !canEdit || user?.role !== 'ADMIN' || document.legalHold) return
+    await confirm({
+      title: 'Delete permanently?',
+      description: `Permanently delete “${document.name}”? This action cannot be undone.`,
+      confirmLabel: 'Delete permanently',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await api.delete(`/documents/${id}/purge`)
+          void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
+          void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+          feedback.success('Permanent deletion queued')
+          navigate('/trash')
+        } catch (error) {
+          feedback.error(error, 'This document cannot be permanently deleted')
+          throw error
+        }
+      },
+    })
+  }
   if (documentQuery.isLoading) return <div className="page-enter"><div className="panel detail-loading"><LoadingState className="loading-state-panel" label="Loading document" /></div></div>
   if (documentQuery.isError || !document) return <div className="page-enter"><div className="error-panel"><ShieldCheck size={22} /><div><b>Document not found</b><span>It may have been removed or you may not have access.</span></div><Link className="button small" to="/documents">Back to documents</Link></div></div>
   const canEdit = user?.role !== 'VIEWER'
   const isPreviewable = previewEnabled
   const Icon = document.contentType.startsWith('image/') ? FileImage : document.contentType === 'application/pdf' ? FileCheck2 : FileText
-  return <div className="page-enter"><div className="page-heading"><div><button className="back-link" onClick={() => navigate(-1)}><ChevronLeft size={15} /> Documents</button><span className="eyebrow">Document details</span><h1>{document.name}</h1><p>{document.description || `${document.category || 'General'} · ${formatBytes(document.size)} · version ${document.version ?? 1}`}</p></div><div className="detail-actions"><button className="button secondary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download</button>{canEdit && document.status === 'ACTIVE' && <button className="button secondary" disabled={lifecycle.isPending} onClick={async () => { if (await confirm({ title: 'Archive this document?', description: `“${document.name}” will be moved to the archive and can be restored later.`, confirmLabel: 'Archive' })) lifecycle.mutate('archive') }}><Archive size={15} /> Archive</button>}{canEdit && document.status === 'ARCHIVED' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => lifecycle.mutate('restore')}><FileArchive size={15} /> Restore</button>}{canEdit && document.status !== 'TRASHED' && <button className="button danger-button" disabled={lifecycle.isPending} onClick={async () => { if (await confirm({ title: 'Move this document to trash?', description: `“${document.name}” can be restored from trash later.`, confirmLabel: 'Move to trash', destructive: true })) lifecycle.mutate('trash') }}><Trash2 size={15} /> Move to trash</button>}{document.status === 'TRASHED' && <button className="button secondary" onClick={() => lifecycle.mutate('restore-trash')}><Check size={15} /> Restore</button>}{document.status === 'TRASHED' && user?.role === 'ADMIN' && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} /> Delete permanently</button>}</div></div>
+  return <div className="page-enter"><div className="page-heading"><div><button className="back-link" onClick={() => navigate(-1)}><ChevronLeft size={15} /> Documents</button><span className="eyebrow">Document details</span><h1>{document.name}</h1><p>{document.description || `${document.category || 'General'} · ${formatBytes(document.size)} · version ${document.version ?? 1}`}</p></div><div className="detail-actions"><button className="button secondary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download</button>{canEdit && document.status === 'ACTIVE' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('archive')}><Archive size={15} /> Archive</button>}{canEdit && document.status === 'ARCHIVED' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('restore')}><FileArchive size={15} /> Restore</button>}{canEdit && document.status !== 'TRASHED' && <button className="button danger-button" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('trash')}><Trash2 size={15} /> Move to trash</button>}{document.status === 'TRASHED' && <button className="button secondary" onClick={() => void confirmLifecycleAction('restore-trash')}><Check size={15} /> Restore</button>}{document.status === 'TRASHED' && user?.role === 'ADMIN' && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} /> Delete permanently</button>}</div></div>
     <div className="document-detail-layout"><section className="panel document-preview-panel"><div className="detail-panel-heading"><span className={`file-type-icon ${document.contentType.startsWith('image/') ? 'image' : document.contentType === 'application/pdf' ? 'pdf' : ''}`}><Icon size={18} /></span><div><b>Preview</b><small>{document.contentType}</small></div><StatusBadge status={document.status} /></div>{isPreviewable ? preview.isLoading ? <div className="preview-loading"><LoadingState label="Preparing secure preview" size={22} /></div> : preview.isError ? <div className="table-state">This file’s preview could not be loaded. <button className="text-link" onClick={() => void preview.refetch()}>Try again</button></div> : document.contentType.startsWith('image/') ? <img className="image-preview" src={preview.data} alt={document.name} /> : <iframe className="file-preview" src={preview.data} title={`Preview of ${document.name}`} sandbox="" referrerPolicy="no-referrer" /> : <div className="unsupported-preview"><FileText size={28} /><b>Preview is unavailable for this file type</b><span>Download the original file to open it.</span><button className="button primary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download file</button></div>}</section>
-      <aside className="detail-side"><form className="panel detail-form" onSubmit={(event) => saveMetadata(event)}><div><h2>File information</h2><p>Update metadata and organization.</p></div><label>File name<input name="name" key={`${document.id}-name-${document.name}`} defaultValue={document.name} minLength={1} maxLength={240} required disabled={!canEdit} /></label><label>Description<textarea name="description" key={`${document.id}-description-${document.description}`} defaultValue={document.description || ''} maxLength={2000} rows={3} disabled={!canEdit} /></label><label>Category<Select name="category" defaultValue={document.category || 'General'} aria-label="Category" disabled={!canEdit} options={(categories.data ?? []).map((value) => ({ value: value.name, label: value.name }))} /></label><label>Folder<Select name="folderId" defaultValue={document.folderId || '__unfiled__'} aria-label="Folder" disabled={!canEdit} options={[{ value: '__unfiled__', label: 'Unfiled' }, ...(folders.data?.items ?? []).map((folder) => ({ value: folder.id, label: folder.name }))]} /></label><label>Tags<input name="tags" key={`${document.id}-tags-${document.tags.join(',')}`} defaultValue={document.tags.join(', ')} placeholder="Comma-separated tags" disabled={!canEdit} /></label>{canEdit && <button className="button primary" disabled={update.isPending}><Check size={15} /> Save details</button>}{user?.role === 'ADMIN' || user?.role === 'MANAGER' ? <button type="button" className="button secondary" disabled={hold.isPending} onClick={() => hold.mutate(!document.legalHold)}><ShieldCheck size={15} /> {document.legalHold ? 'Release legal hold' : 'Apply legal hold'}</button> : null}</form><section className="panel version-panel"><div><h2>Version history</h2><p>Previous file versions stay available for audit and recovery.</p></div>{canEdit && document.status !== 'TRASHED' && <label className="button secondary version-upload"><Upload size={14} />{addVersion.isPending ? 'Uploading…' : 'Upload new version'}<input ref={fileInput} type="file" hidden onChange={(event) => uploadVersion(event.target.files)} disabled={addVersion.isPending} /></label>}{versionQuery.isError ? <p className="table-state">Version history could not be loaded.</p> : <ol className="version-list">{versionQuery.data?.map((version) => <li key={version.id}><span className="version-number">v{version.versionNumber}</span><span><b>{version.name}</b><small>{version.createdBy} · {new Date(version.createdAt).toLocaleString()}</small></span><span>{formatBytes(version.size)}</span><button className="icon-button bordered" aria-label={`Download version ${version.versionNumber}`} onClick={() => void downloadVersion(version)}><ArrowDownToLine size={14} /></button>{canEdit && document.status !== 'TRASHED' && version.versionNumber !== document.version && <button className="button small" disabled={restoreVersion.isPending} onClick={() => restoreVersion.mutate(version.versionNumber)}>Restore</button>}</li>)}{!versionQuery.isLoading && !versionQuery.data?.length && <li>No prior versions.</li>}</ol>}</section></aside></div>
+      <aside className="detail-side"><form className="panel detail-form" onSubmit={(event) => saveMetadata(event)}><div><h2>File information</h2><p>Update metadata and organization.</p></div><label>File name<input name="name" key={`${document.id}-name-${document.name}`} defaultValue={document.name} minLength={1} maxLength={240} required disabled={!canEdit} /></label><label>Description<textarea name="description" key={`${document.id}-description-${document.description}`} defaultValue={document.description || ''} maxLength={2000} rows={3} disabled={!canEdit} /></label><label>Category<Select name="category" defaultValue={document.category || 'General'} aria-label="Category" disabled={!canEdit} options={(categories.data ?? []).map((value) => ({ value: value.name, label: value.name }))} /></label><label>Folder<Select name="folderId" defaultValue={document.folderId || '__unfiled__'} aria-label="Folder" disabled={!canEdit} options={[{ value: '__unfiled__', label: 'Unfiled' }, ...(folders.data?.items ?? []).map((folder) => ({ value: folder.id, label: folder.name }))]} /></label><label>Tags<input name="tags" key={`${document.id}-tags-${document.tags.join(',')}`} defaultValue={document.tags.join(', ')} placeholder="Comma-separated tags" disabled={!canEdit} /></label>{canEdit && <button className="button primary" disabled={update.isPending}><Check size={15} /> Save details</button>}{user?.role === 'ADMIN' || user?.role === 'MANAGER' ? <button type="button" className="button secondary" disabled={hold.isPending} onClick={() => void confirmLegalHoldChange()}><ShieldCheck size={15} /> {document.legalHold ? 'Release legal hold' : 'Apply legal hold'}</button> : null}</form><section className="panel version-panel"><div><h2>Version history</h2><p>Previous file versions stay available for audit and recovery.</p></div>{canEdit && document.status !== 'TRASHED' && <label className="button secondary version-upload"><Upload size={14} />{addVersion.isPending ? 'Uploading…' : 'Upload new version'}<input ref={fileInput} type="file" hidden onChange={(event) => uploadVersion(event.target.files)} disabled={addVersion.isPending} /></label>}{versionQuery.isError ? <p className="table-state">Version history could not be loaded.</p> : <ol className="version-list">{versionQuery.data?.map((version) => <li key={version.id}><span className="version-number">v{version.versionNumber}</span><span><b>{version.name}</b><small>{version.createdBy} · {new Date(version.createdAt).toLocaleString()}</small></span><span>{formatBytes(version.size)}</span><button className="icon-button bordered" aria-label={`Download version ${version.versionNumber}`} onClick={() => void downloadVersion(version)}><ArrowDownToLine size={14} /></button>{canEdit && document.status !== 'TRASHED' && version.versionNumber !== document.version && <button className="button small" disabled={restoreVersion.isPending} onClick={() => void confirmVersionRestore(version)}>Restore</button>}</li>)}{!versionQuery.isLoading && !versionQuery.data?.length && <li>No prior versions.</li>}</ol>}</section></aside></div>
   </div>
 }
 
@@ -560,14 +666,25 @@ function FolderCard({ folder, onChanged }: { folder: FolderRecord; onChanged: ()
   }
 
   async function remove() {
-    if (!await confirm({ title: 'Delete this folder?', description: 'Delete “' + folder.name + '”? The folder must be empty first.', confirmLabel: 'Delete folder', destructive: true })) return
-    setBusy(true)
-    try {
-      await api.delete('/folders/' + folder.id)
-      onChanged()
-      feedback.success('Folder deleted')
-    } catch (error) { feedback.error(error, 'Folder could not be deleted') }
-    finally { setBusy(false) }
+    await confirm({
+      title: 'Delete folder?',
+      description: `Delete “${folder.name}”? The folder must be empty first.`,
+      confirmLabel: 'Delete folder',
+      variant: 'danger',
+      onConfirm: async () => {
+        setBusy(true)
+        try {
+          await api.delete('/folders/' + folder.id)
+          onChanged()
+          feedback.success('Folder deleted')
+        } catch (error) {
+          feedback.error(error, 'Folder could not be deleted')
+          throw error
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
   }
 
   const actions: DropdownMenuItem[] = [{ label: 'Rename', icon: <FileText size={14} />, onSelect: () => { setName(folder.name); setEditing(true) } }]
@@ -609,24 +726,6 @@ function ActivityPage() {
   const query = useQuery({ queryKey: ['audit', search, action, page], queryFn: async () => (await api.get<Page<{ id: string; actorName: string; action: string; entityType: string; entityName?: string; outcome: string; createdAt: string }>>('/audit', { params: { q: search || undefined, action: action || undefined, page, size: 25 } })).data })
   async function exportCsv() { try { const { data } = await api.get('/audit/export', { responseType: 'blob' }); const url = URL.createObjectURL(data); const anchor = globalThis.document.createElement('a'); anchor.href = url; anchor.download = 'cloudvault-audit.csv'; anchor.click(); URL.revokeObjectURL(url) } catch (error) { feedback.error(error, 'Audit export failed') } }
   return <div className="page-enter"><div className="page-heading"><div><span className="eyebrow">Security & compliance</span><h1>Audit trail</h1><p>A record of important events across your workspace.</p></div><button className="button secondary" onClick={() => void exportCsv()}><ArrowDownToLine size={15} /> Export all CSV</button></div><section className="panel document-panel"><div className="panel-heading table-title"><div><h2>Recent activity</h2><p>Events are scoped to your organization.</p></div></div><div className="user-filters"><input aria-label="Search activity" placeholder="Search actor or record" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} /><input aria-label="Filter event type" placeholder="Exact event type" value={action} onChange={(event) => { setAction(event.target.value.toUpperCase()); setPage(0) }} /><button className="button small" onClick={() => { setSearch(''); setAction(''); setPage(0) }}>Clear filters</button></div>{query.isError ? <div className="table-state">Audit records could not be loaded. Admin access may be required.</div> : <div className="table-scroll"><table className="document-table"><thead><tr><th>ACTOR</th><th>EVENT</th><th>RECORD</th><th>RESULT</th><th>TIME</th></tr></thead><tbody>{query.isLoading ? <tr className="loading-row"><td colSpan={5}><LoadingState label="Loading records" /></td></tr> : query.data?.items.map((record) => <tr key={record.id}><td>{record.actorName}</td><td><span className="event-name">{record.action}</span></td><td>{record.entityName || record.entityType || '—'}</td><td><StatusBadge status={record.outcome === 'SUCCESS' ? 'completed' : 'failed'}>{record.outcome}</StatusBadge></td><td>{new Date(record.createdAt).toLocaleString()}</td></tr>)}</tbody></table></div>}<div className="pagination"><span>Page {page + 1} · {query.data?.total ?? 0} events</span><div><button className="button small" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}><ChevronLeft size={14} /> Previous</button><button className="button small" disabled={(page + 1) * 25 >= (query.data?.total ?? 0)} onClick={() => setPage((value) => value + 1)}>Next <ChevronRight size={14} /></button></div></div></section></div>
-}
-
-function SettingsPage() {
-  const user = useAuth((state) => state.user)
-  const [name, setName] = useState(user?.name || '')
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const setSession = useAuth((state) => state.setSession)
-  const queryClient = useQueryClient()
-  const settings = useQuery({ queryKey: ['settings'], queryFn: async () => (await api.get<WorkspaceSettings>('/settings')).data })
-  const workspaceSummary = useWorkspaceSummary()
-  async function saveProfile(event: FormEvent) { event.preventDefault(); setBusy(true); try { const { data } = await api.patch<AuthResponse>('/users/me', { name }); if (data.accessToken) setSession(data); feedback.success('Profile updated') } catch (error) { feedback.error(error, 'Profile update failed') } finally { setBusy(false) } }
-  async function changePassword(event: FormEvent) { event.preventDefault(); setBusy(true); try { await api.post('/auth/change-password', { currentPassword, newPassword }); setCurrentPassword(''); setNewPassword(''); feedback.success('Password changed') } catch (error) { feedback.error(error, 'Password could not be changed') } finally { setBusy(false) } }
-  const updateSettings = useMutation({ mutationFn: (value: WorkspaceSettings) => api.put('/settings', value), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['settings'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('Workspace settings saved') }, onError: (error) => feedback.error(error, 'Workspace settings could not be saved') })
-  function saveWorkspace(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const data = new FormData(event.currentTarget); updateSettings.mutate({ organizationName: settings.data?.organizationName || '', theme: String(data.get('theme')) as WorkspaceSettings['theme'], storageLimitBytes: Number(data.get('storageLimitBytes')), notificationsEnabled: data.get('notificationsEnabled') === 'on' }) }
-  const isAdmin = user?.role === 'ADMIN'
-  return <div className="page-enter"><div className="page-heading"><div><span className="eyebrow">Preferences</span><h1>Settings</h1><p>Manage your profile, workspace defaults and sign-in security.</p></div></div><div className="settings-layout"><nav className="settings-nav"><a className="selected" href="#profile"><Users size={16} /> Profile</a><a href="#security"><ShieldCheck size={16} /> Security</a>{isAdmin && <a href="#workspace"><BriefcaseBusiness size={16} /> Workspace</a>}</nav><div className="settings-panels"><form id="profile" className="panel settings-panel" onSubmit={(event) => void saveProfile(event)}><span className="settings-icon"><Users size={18} /></span><div><h2>Profile information</h2><p>Update your personal details for this workspace.</p></div><label>Full name<input value={name} onChange={(event) => setName(event.target.value)} minLength={2} required /></label><label>Email address<input value={user?.email || ''} disabled /></label><button className="button primary" disabled={busy}><Check size={15} /> Save changes</button></form><form id="security" className="panel settings-panel" onSubmit={(event) => void changePassword(event)}><span className="settings-icon violet"><ShieldCheck size={18} /></span><div><h2>Change password</h2><p>Choose a long, unique password for your account.</p></div><label>Current password<input type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required autoComplete="current-password" /></label><label>New password<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} minLength={12} required autoComplete="new-password" /><small>Use at least 12 characters.</small></label><button className="button secondary" disabled={busy}>Update password</button></form>{isAdmin && <form id="workspace" key={JSON.stringify(settings.data)} className="panel settings-panel workspace-settings-form" onSubmit={(event) => saveWorkspace(event)}><span className="settings-icon"><HardDrive size={18} /></span><div><h2>Workspace defaults</h2><p>Set the storage quota, theme and notification preference for this organization.</p></div>{settings.isLoading ? <div className="table-state"><LoadingState className="loading-state-table" label="Loading workspace settings" /></div> : settings.isError ? <div className="table-state">Workspace settings could not be loaded.</div> : <><label>Storage limit (bytes)<input name="storageLimitBytes" type="number" min={Math.max(104857600, workspaceSummary.data?.storageUsedBytes ?? 104857600)} max={10995116277760} defaultValue={settings.data?.storageLimitBytes} required /><small>Current usage: {workspaceSummary.data ? formatBytes(workspaceSummary.data.storageUsedBytes) : workspaceSummary.isLoading ? <LoadingState label="Loading storage usage" size={13} className="loading-state-inline" /> : 'Unavailable'}. The limit cannot be lower than current usage.</small></label><label>Appearance<Select name="theme" defaultValue={settings.data?.theme || 'LIGHT'} aria-label="Appearance" options={[{ value: 'LIGHT', label: 'Light' }, { value: 'DARK', label: 'Dark' }]} /></label><label className="switch-label"><input name="notificationsEnabled" type="checkbox" defaultChecked={settings.data?.notificationsEnabled ?? true} /> Allow workspace notifications</label><button className="button primary" disabled={updateSettings.isPending}><Check size={15} /> Save workspace settings</button></>}</form>}</div></div></div>
 }
 
 function RequireRoles({ roles, children }: { roles: string[]; children: ReactNode }) { const user = useAuth((state) => state.user); return user && roles.includes(user.role) ? children : <UnauthorizedPage /> }

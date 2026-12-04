@@ -2,7 +2,7 @@ import { expect, test, type Page, type Route } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
-const screenshotDirectory = path.resolve(process.cwd(), '../docs/screenshots/ui-audit')
+const screenshotDirectory = path.resolve(process.cwd(), 'test-results/screenshots')
 const member = { id: 'member-2', name: 'Jordan Sample', email: 'jordan@example.test', role: 'EMPLOYEE', active: true, createdAt: '2026-11-20T10:00:00Z' }
 const categories = ['Contracts', 'Finance', 'Operations', 'People', 'Policies'].map((name, index) => ({ id: `category-${index + 1}`, name }))
 const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaHAAAAFEAMERbpc7AAAAAElFTkSuQmCC', 'base64')
@@ -30,6 +30,14 @@ async function mockApi(page: Page) {
       user: { id: 'admin-1', name: 'Alex Example', email: 'alex@example.test', role: 'ADMIN', organizationName: 'Demo workspace' },
     })
     if (endpoint === '/workspace/summary') return fulfill(route, 200, { storageUsedBytes: 2048, storageLimitBytes: 1_073_741_824, trashCount: 0, theme: 'LIGHT' })
+    if (endpoint === '/notifications') return fulfill(route, 200, { unreadCount: 0, page: { items: [], total: 0, page: 0, size: 8 } })
+    if (endpoint === '/users/me' && method === 'PATCH') return fulfill(route, 200, {
+      accessToken: 'synthetic-test-token', expiresIn: 900,
+      user: { id: 'admin-1', name: route.request().postDataJSON().name, email: 'alex@example.test', role: 'ADMIN', organizationName: 'Demo workspace' },
+    })
+    if (endpoint === '/auth/change-password' && method === 'POST') return route.fulfill({ status: 204 })
+    if (endpoint === '/settings' && method === 'GET') return fulfill(route, 200, { organizationName: 'Demo workspace', theme: 'DARK', storageLimitBytes: 1_073_741_824, notificationsEnabled: true })
+    if (endpoint === '/settings' && method === 'PUT') return fulfill(route, 200, route.request().postDataJSON())
     if (endpoint === '/dashboard') return fulfill(route, 200, {
       totalDocuments: 4, activeDocuments: 4, archivedDocuments: 0, storageUsedBytes: 2048,
       storageLimitBytes: 1_073_741_824, totalUsers: newMemberAdded ? 3 : 2, recentDocuments: [],
@@ -134,12 +142,12 @@ test('People forms, themed role controls and snackbar recovery', async ({ page }
     display: getComputedStyle(element).display,
     direction: getComputedStyle(element).flexDirection,
     whiteSpace: getComputedStyle(element).whiteSpace,
-    iconShrink: getComputedStyle(element.querySelector('svg')!).flexShrink,
+    iconCount: element.querySelectorAll('svg').length,
     width: element.getBoundingClientRect().width,
     footerWidth: element.parentElement!.getBoundingClientRect().width,
   }))
   expect(buttonLayout.display).toMatch(/^(flex|inline-flex)$/)
-  expect(buttonLayout).toMatchObject({ direction: 'row', whiteSpace: 'nowrap', iconShrink: '0' })
+  expect(buttonLayout).toMatchObject({ direction: 'row', whiteSpace: 'nowrap', iconCount: 0 })
   expect(buttonLayout.width).toBeLessThan(buttonLayout.footerWidth)
   await expect.poll(() => dialog.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
   const modalBackground = await dialog.evaluate((element) => getComputedStyle(element).backgroundColor)
@@ -324,4 +332,143 @@ test('authenticated image preview loads from a private API blob', async ({ page 
   const preview = page.getByRole('img', { name: 'Synthetic guide.png' })
   await expect(preview).toBeVisible()
   await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1)
+})
+
+test('Settings sections, personal appearance and forms stay usable at responsive widths', async ({ page }) => {
+  await mockApi(page)
+  await mkdir(screenshotDirectory, { recursive: true })
+  await signIn(page)
+  expect(await page.evaluate(() => localStorage.getItem('cloudvault:theme:admin-1'))).toBeNull()
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Profile' })).toHaveAttribute('aria-selected', 'true')
+
+  for (const width of [320, 360, 390, 414, 768, 1024, 1280, 1440, 1536, 1920]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value }, theme)
+      await expect(page.locator('.settings-card-v2')).toBeVisible()
+      const geometry = await page.evaluate(() => {
+        const card = document.querySelector<HTMLElement>('.settings-card-v2')!
+        const heading = document.querySelector<HTMLElement>('.page-heading h1')!
+        const cardRect = card.getBoundingClientRect()
+        const headingRect = heading.getBoundingClientRect()
+        return {
+          viewportWidth: document.documentElement.clientWidth,
+          scrollWidth: document.documentElement.scrollWidth,
+          cardLeft: cardRect.left,
+          cardRight: cardRect.right,
+          headingLeft: headingRect.left,
+          headingRight: headingRect.right,
+        }
+      })
+      expect(geometry.scrollWidth, `horizontal overflow at ${width}px, ${theme}: ${JSON.stringify(geometry)}`).toBeLessThanOrEqual(width)
+      expect(geometry.cardLeft, `card clipped at ${width}px`).toBeGreaterThanOrEqual(0)
+      expect(geometry.cardRight, `card clipped at ${width}px`).toBeLessThanOrEqual(width)
+      expect(geometry.headingLeft).toBeGreaterThanOrEqual(0)
+      expect(geometry.headingRight).toBeLessThanOrEqual(width)
+    }
+  }
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.getByRole('tab', { name: 'Appearance' }).click()
+  await page.getByRole('radio', { name: /System/ }).click()
+  expect(await page.evaluate(() => localStorage.getItem('cloudvault:theme:admin-1'))).toBe('system')
+  await dismissToasts(page)
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+  await page.waitForTimeout(180)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'settings-appearance-desktop.png'), fullPage: true })
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+  await page.waitForTimeout(180)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'settings-appearance-dark.png'), fullPage: true })
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+  await page.getByRole('tab', { name: 'Profile' }).click()
+  await page.getByLabel('Full name').fill('Alex Example Updated')
+  const profileRequest = page.waitForRequest((request) => request.url().endsWith('/api/v1/users/me') && request.method() === 'PATCH')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  expect((await profileRequest).postDataJSON()).toEqual({ name: 'Alex Example Updated' })
+
+  await page.getByRole('tab', { name: 'Security' }).click()
+  const securityFields = page.locator('.settings-password-control input')
+  await securityFields.nth(0).fill('SyntheticCurrentPass123!')
+  await securityFields.nth(1).fill('SyntheticNewPass123!')
+  await securityFields.nth(2).fill('SyntheticNewPass123!')
+  const passwordRequest = page.waitForRequest((request) => request.url().endsWith('/api/v1/auth/change-password') && request.method() === 'POST')
+  await page.getByRole('button', { name: 'Update password' }).click()
+  expect((await passwordRequest).postDataJSON()).toEqual({ currentPassword: 'SyntheticCurrentPass123!', newPassword: 'SyntheticNewPass123!' })
+
+  await page.getByRole('tab', { name: 'Workspace' }).click()
+  await expect(page.getByLabel('Storage limit (GiB)')).toBeVisible()
+  await page.getByLabel('Storage limit (GiB)').fill('2')
+  const workspaceRequest = page.waitForRequest((request) => request.url().endsWith('/api/v1/settings') && request.method() === 'PUT')
+  await page.getByRole('button', { name: 'Save workspace settings' }).click()
+  expect((await workspaceRequest).postDataJSON()).toMatchObject({
+    organizationName: 'Demo workspace', theme: 'DARK', storageLimitBytes: 2 * 1024 ** 3, notificationsEnabled: true,
+  })
+
+  await page.getByRole('tab', { name: 'Profile' }).click()
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await page.locator('.sidebar-bottom button.nav-link').click()
+  await expect(page.locator('.app-shell')).toHaveClass(/sidebar-collapsed/)
+  await page.waitForTimeout(240)
+  await dismissToasts(page)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'settings-collapsed-desktop.png'), fullPage: true })
+
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close navigation' }).click()
+  await expect(page.locator('.settings-card-v2')).toBeVisible()
+  await dismissToasts(page)
+  await page.waitForTimeout(240)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'settings-mobile.png'), fullPage: true })
+})
+
+test('header popovers are exclusive and confirmations keep icons and actions aligned', async ({ page }) => {
+  await mockApi(page)
+  await signIn(page)
+  await page.getByRole('button', { name: 'Notifications' }).click()
+  const notificationMenu = page.getByRole('region', { name: 'Notifications', exact: true })
+  await expect(notificationMenu).toBeVisible()
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await expect(notificationMenu).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Account menu', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: 'Account menu', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Account menu' })).toBeFocused()
+
+  await page.getByRole('link', { name: 'All documents' }).click()
+  const action = page.getByRole('button', { name: 'More actions for Synthetic guide.png' })
+  await action.click()
+  await page.getByRole('menuitem', { name: 'Move to trash' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Move to trash?' })
+  await expect(dialog).toBeVisible()
+  const layout = await dialog.evaluate((element) => {
+    const icon = element.querySelector<HTMLElement>('.cv-confirmation-icon')!.getBoundingClientRect()
+    const heading = element.querySelector<HTMLElement>('.cv-dialog__heading')!.getBoundingClientRect()
+    const buttons = Array.from(element.querySelectorAll<HTMLButtonElement>('.cv-dialog__footer button'))
+    return {
+      iconRight: icon.right,
+      headingLeft: heading.left,
+      iconCenterY: icon.top + icon.height / 2,
+      titleCenterY: element.querySelector<HTMLElement>('.cv-dialog__title')!.getBoundingClientRect().top + element.querySelector<HTMLElement>('.cv-dialog__title')!.getBoundingClientRect().height / 2,
+      buttonWidths: buttons.map((button) => button.getBoundingClientRect().width),
+      buttonIcons: buttons.map((button) => button.querySelectorAll('svg').length),
+      dialogWidth: element.getBoundingClientRect().width,
+    }
+  })
+  expect(layout.iconRight).toBeLessThan(layout.headingLeft)
+  expect(Math.abs(layout.iconCenterY - layout.titleCenterY)).toBeLessThan(14)
+  expect(layout.buttonIcons).toEqual([0, 0])
+  expect(layout.buttonWidths[1]).toBeLessThan(layout.dialogWidth / 2)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+
+  const storageLink = page.getByRole('link', { name: 'Manage storage' })
+  const storageGeometry = await storageLink.evaluate((element) => {
+    const label = element.querySelector('span')!.getBoundingClientRect()
+    const icon = element.querySelector('svg')!.getBoundingClientRect()
+    return { labelRight: label.right, iconLeft: icon.left, labelCenterY: label.top + label.height / 2, iconCenterY: icon.top + icon.height / 2 }
+  })
+  expect(storageGeometry.labelRight).toBeLessThanOrEqual(storageGeometry.iconLeft)
+  expect(Math.abs(storageGeometry.labelCenterY - storageGeometry.iconCenterY)).toBeLessThanOrEqual(2)
 })

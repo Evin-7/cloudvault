@@ -64,24 +64,25 @@ export function UsersPage() {
   async function changeRole(member: Member, role: string) {
     if (!role || role === member.role || member.id === currentUser?.id) return
     const roleLabel = roles.find((item) => item.value === role)?.label ?? 'this role'
-    const accepted = await confirm({
+    await confirm({
       title: 'Change member role?',
       description: `Change ${member.name}’s role to ${roleLabel}? Their workspace access may change.`,
       confirmLabel: 'Change role',
+      variant: 'warning',
+      onConfirm: async () => { await roleMutation.mutateAsync({ id: member.id, role }) },
     })
-    if (accepted) roleMutation.mutate({ id: member.id, role })
   }
 
   async function changeAccess(member: Member) {
     if (member.id === currentUser?.id) return
     const active = !member.active
-    const accepted = await confirm({
+    await confirm({
       title: active ? 'Reactivate member?' : 'Deactivate member?',
       description: active ? `Restore ${member.name}’s workspace access?` : `Remove ${member.name}’s access to this workspace?`,
       confirmLabel: active ? 'Reactivate' : 'Deactivate',
-      destructive: !active,
+      variant: active ? 'info' : 'danger',
+      onConfirm: async () => { await activeMutation.mutateAsync({ id: member.id, active }) },
     })
-    if (accepted) activeMutation.mutate({ id: member.id, active })
   }
 
   const total = query.data?.total ?? 0

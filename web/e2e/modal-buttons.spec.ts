@@ -121,8 +121,8 @@ test('modal action buttons are text-only, compact and consistent at desktop, tab
 
       await page.getByRole('button', { name: 'Folder actions for Quarterly reports' }).click()
       await page.getByRole('menuitem', { name: 'Delete folder' }).click()
-      await expectFooterLayout(page, 'Delete this folder?', true)
-      await page.getByRole('alertdialog', { name: 'Delete this folder?' }).getByRole('button', { name: 'Cancel' }).click()
+      await expectFooterLayout(page, 'Delete folder?', true)
+      await page.getByRole('alertdialog', { name: 'Delete folder?' }).getByRole('button', { name: 'Cancel' }).click()
     }
   }
 

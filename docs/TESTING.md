@@ -37,4 +37,4 @@ After the container stack passes readiness, use the Playwright test to sign in w
 
 ## Result recording
 
-The current results and environment-specific blockers are recorded in `IMPLEMENTATION_STATUS.md`. Browser screenshots in `docs/screenshots/` are captured from the running Compose application (light theme) at 1280 px desktop and 390 px mobile widths. A build pass does not establish runtime correctness.
+The current results and environment-specific blockers are recorded in `IMPLEMENTATION_STATUS.md`. Browser screenshots generated during QA are stored under the ignored `web/test-results/screenshots/` directory. A build pass does not establish runtime correctness.

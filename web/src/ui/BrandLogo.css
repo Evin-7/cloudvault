@@ -1,0 +1,115 @@
+.brand-logo-lockup {
+  --brand-logo-cloud: #10233f;
+  --brand-logo-vault: #1769d2;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--brand-logo-cloud);
+  line-height: 1;
+  flex: 0 0 auto;
+}
+
+:root[data-theme='dark'] .brand-logo-lockup {
+  --brand-logo-cloud: #f4f7fc;
+  --brand-logo-vault: #68aaff;
+}
+
+.brand-logo-lockup--on-dark,
+:root[data-theme='dark'] .brand-logo-lockup--on-dark {
+  --brand-logo-cloud: #fff;
+  --brand-logo-vault: #8dbbff;
+}
+
+.brand-logo-lockup__mark {
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.brand-logo-lockup__label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+}
+
+.brand-logo-lockup__wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  color: var(--brand-logo-cloud);
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+.brand-logo-lockup__wordmark span:last-child {
+  color: var(--brand-logo-vault);
+}
+
+.brand-logo-lockup__tagline {
+  color: currentColor;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.brand-logo-lockup--auth {
+  gap: 12px;
+}
+
+.brand-logo-lockup--auth .brand-logo-lockup__mark {
+  width: 54px;
+  height: 54px;
+}
+
+.brand-logo-lockup--auth .brand-logo-lockup__wordmark {
+  font-size: 28px;
+}
+
+.brand-logo-lockup--auth .brand-logo-lockup__tagline {
+  color: #e1e5ff;
+}
+
+.brand-logo-lockup--mobile {
+  gap: 8px;
+}
+
+.brand-logo-lockup--mobile .brand-logo-lockup__mark {
+  width: 34px;
+  height: 34px;
+}
+
+.brand-logo-lockup--mobile .brand-logo-lockup__wordmark {
+  font-size: 16px;
+}
+
+.brand-logo-lockup--compact .brand-logo-lockup__mark {
+  width: 34px;
+  height: 34px;
+}
+
+.brand-logo-lockup--compact {
+  justify-content: center;
+}
+
+@media (max-width: 760px) {
+  .brand-logo-lockup--sidebar {
+    gap: 8px;
+  }
+
+  .brand-logo-lockup--sidebar .brand-logo-lockup__mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand-logo-lockup--sidebar .brand-logo-lockup__wordmark {
+    font-size: 19px;
+  }
+}

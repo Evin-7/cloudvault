@@ -5,6 +5,7 @@ import { api, refreshSession, type AuthResponse } from './api'
 import { useAuth } from './auth'
 import { feedback } from './lib/feedback'
 import { FormValidation } from './ui/FormValidation'
+import { BrandLogo } from './ui/BrandLogo'
 import './index.css'
 import './loading.css'
 import './brand-logo.css'
@@ -51,10 +52,10 @@ function AuthPage({ register = false, onAuthenticated }: { register?: boolean; o
     } finally { setBusy(false) }
   }
   return <main className="auth-shell">
-    <section className="auth-brand"><div className="auth-brand-lockup"><img className="auth-brand-mark" src="/cloudvault-mark.png" alt="" /><div className="auth-brand-label"><span className="auth-brand-wordmark">CloudVault</span><div className="auth-brand-tagline">DOCUMENT WORKSPACE</div></div></div>
+    <section className="auth-brand"><div className="auth-brand-lockup"><BrandLogo size="auth" tagline onDark /></div>
     </section>
     <section className="auth-form-wrap"><form className="auth-form" onSubmit={submit}>
-      <div className="mobile-brand"><img className="mobile-brand-logo" src="/cloudvault-mark.png" alt="" /><strong>CloudVault</strong></div>
+      <div className="mobile-brand"><BrandLogo size="mobile" /></div>
       <h2>{register ? 'Create your workspace' : 'Sign in'}</h2>
       {register && <label>Workspace name<input name="organizationName" required placeholder="Acme Studio" minLength={2} autoComplete="organization" /></label>}
       {register && <label>Your name<input name="name" required placeholder="Alex Morgan" minLength={2} autoComplete="name" /></label>}

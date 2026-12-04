@@ -36,7 +36,7 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
   let folderId: string | undefined
 
   try {
-    const screenshotDirectory = path.resolve(process.cwd(), '../docs/screenshots')
+    const screenshotDirectory = path.resolve(process.cwd(), 'test-results/screenshots')
     await mkdir(screenshotDirectory, { recursive: true })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForDashboard(page)

@@ -1,71 +1,9 @@
-.brand-logo {
-  display: block;
-  width: 176px;
-  height: 58px;
-  flex: none;
-  box-sizing: border-box;
-  padding: 3px 6px;
-  border-radius: 9px;
-  background: #fff;
-  object-fit: contain;
-}
-
-.brand-mark-compact {
-  display: none;
-}
-
-.sidebar-collapsed .brand-logo {
-  display: none;
-}
-
-.sidebar-collapsed .brand-mark-compact {
-  display: grid;
-}
-
 .auth-brand-lockup {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
   gap: 12px;
-}
-
-.auth-brand-mark {
-  display: block;
-  width: 54px;
-  height: 54px;
-  object-fit: contain;
-}
-
-.auth-brand-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.auth-brand-wordmark {
-  color: #fff;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.7px;
-}
-
-.auth-brand div.auth-brand-tagline {
-  z-index: 1;
-  align-self: flex-start;
-  margin-top: 0;
-  color: #e1e5ff;
-  font-size: 9px;
-  font-weight: 650;
-  letter-spacing: 1.5px;
-  line-height: 1.4;
-}
-
-.mobile-brand-logo {
-  display: block;
-  width: 42px;
-  height: 42px;
-  object-fit: contain;
 }
 
 .password-control {
@@ -108,14 +46,4 @@
 .password-visibility-toggle:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 1px;
-}
-
-@media (max-width: 760px) {
-  .sidebar-collapsed .brand-logo {
-    display: block;
-  }
-
-  .sidebar-collapsed .brand-mark-compact {
-    display: none;
-  }
 }

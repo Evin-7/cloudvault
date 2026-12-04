@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigat
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, ArrowDownToLine, Bell, BriefcaseBusiness, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Cloud, Command, Copy, Eye, EyeOff, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, LoaderCircle, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { api, formatBytes, initials, type AuthResponse, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSettings, type WorkspaceSummary } from './api'
+import { api, formatBytes, initials, refreshSession, type AuthResponse, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSettings, type WorkspaceSummary } from './api'
 import { useAuth } from './auth'
 import { feedback } from './lib/feedback'
 import { ConfirmationProvider } from './ui/ConfirmationDialog'
@@ -43,23 +43,25 @@ function exclusiveDateEnd(value: string) {
 }
 
 function App() {
-  const [ready, setReady] = useState(false)
+  const [sessionCheckComplete, setSessionCheckComplete] = useState(false)
   const location = useLocation()
   const accessToken = useAuth((state) => state.accessToken)
-  const setSession = useAuth((state) => state.setSession)
   const clear = useAuth((state) => state.clear)
   const queryClient = useQueryClient()
+  const routePath = location.pathname.replace(/\/+$/, '') || '/'
+  const isPublicEntry = routePath === '/login' || routePath === '/register'
+  const isReady = sessionCheckComplete || isPublicEntry
   useEffect(() => {
-    api.post<AuthResponse>('/auth/refresh').then(({ data }) => setSession(data)).catch(() => {
-      // A late refresh failure must not clear a session created by a concurrent sign-in.
-      if (!useAuth.getState().accessToken) clear()
-    }).finally(() => setReady(true))
-  }, [clear, setSession])
-  const isPublicEntry = location.pathname === '/login' || location.pathname === '/register'
-  if (!ready && !isPublicEntry) return <div className="boot-screen" role="status" aria-label="Opening your workspace"><LoaderCircle className="spin" size={24} aria-hidden="true" /><span className="loading-state-sr">Opening your workspace</span></div>
+    if (sessionCheckComplete || isPublicEntry) return
+
+    let active = true
+    void refreshSession().finally(() => { if (active) setSessionCheckComplete(true) })
+    return () => { active = false }
+  }, [isPublicEntry, sessionCheckComplete])
+  if (!isReady) return <div className="boot-screen" role="status" aria-label="Opening your workspace"><LoaderCircle className="spin" size={24} aria-hidden="true" /><span className="loading-state-sr">Opening your workspace</span></div>
   return <ConfirmationProvider><FormValidation /><Routes>
-    <Route path="/login" element={accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage />} />
-    <Route path="/register" element={!registrationEnabled ? <Navigate to="/login" replace /> : accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage register />} />
+    <Route path="/login" element={accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage onAuthenticated={() => setSessionCheckComplete(true)} />} />
+    <Route path="/register" element={!registrationEnabled ? <Navigate to="/login" replace /> : accessToken ? <Navigate to="/dashboard" replace /> : <AuthPage register onAuthenticated={() => setSessionCheckComplete(true)} />} />
     <Route element={accessToken ? <Workspace onLogout={() => { clear(); queryClient.clear() }} /> : <Navigate to="/login" replace />}>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="/dashboard" element={<DashboardPage />} />
@@ -82,7 +84,7 @@ function App() {
   </Routes></ConfirmationProvider>
 }
 
-function AuthPage({ register = false }: { register?: boolean }) {
+function AuthPage({ register = false, onAuthenticated }: { register?: boolean; onAuthenticated: () => void }) {
   const [busy, setBusy] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const setSession = useAuth((state) => state.setSession)
@@ -93,7 +95,7 @@ function AuthPage({ register = false }: { register?: boolean }) {
     const payload = Object.fromEntries(form.entries())
     try {
       const { data } = await api.post<AuthResponse>(register ? '/auth/register' : '/auth/login', payload)
-      setSession(data); navigate('/dashboard', { replace: true }); feedback.success(register ? 'Workspace created' : 'Welcome back')
+      setSession(data); onAuthenticated(); navigate('/dashboard', { replace: true }); feedback.success(register ? 'Workspace created' : 'Welcome back')
     } catch (cause) {
       feedback.error(cause, 'We could not verify those details. Check your email and password, then try again.')
     } finally { setBusy(false) }

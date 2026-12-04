@@ -2,7 +2,19 @@ import axios from 'axios'
 import { useAuth } from './auth'
 
 export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api/v1', withCredentials: true, timeout: 30_000 })
-let refreshInFlight: Promise<string | null> | null = null
+let refreshInFlight: Promise<AuthResponse | null> | null = null
+
+export function refreshSession(): Promise<AuthResponse | null> {
+  refreshInFlight ??= api.post<AuthResponse>('/auth/refresh').then(({ data }) => {
+    useAuth.getState().setSession(data)
+    return data
+  }).catch(() => {
+    useAuth.getState().clear()
+    return null
+  }).finally(() => { refreshInFlight = null })
+  return refreshInFlight
+}
+
 api.interceptors.request.use((config) => {
   const token = useAuth.getState().accessToken
   if (token) config.headers.Authorization = `Bearer ${token}`
@@ -14,13 +26,9 @@ api.interceptors.response.use((response) => response, async (error: unknown) => 
   if (!original || original.url?.includes('/auth/')) throw error
   if (original.headers?.['x-cloudvault-retried']) throw error
   original.headers['x-cloudvault-retried'] = 'true'
-  refreshInFlight ??= api.post<AuthResponse>('/auth/refresh').then(({ data }) => {
-    useAuth.getState().setSession(data)
-    return data.accessToken
-  }).catch(() => { useAuth.getState().clear(); return null }).finally(() => { refreshInFlight = null })
-  const token = await refreshInFlight
-  if (!token) throw error
-  original.headers.Authorization = `Bearer ${token}`
+  const session = await refreshSession()
+  if (!session) throw error
+  original.headers.Authorization = `Bearer ${session.accessToken}`
   return api(original)
 })
 

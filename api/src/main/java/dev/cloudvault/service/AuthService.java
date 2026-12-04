@@ -60,7 +60,7 @@ public class AuthService {
             audit.failedLogin();
             throw new ApiException(Response.Status.TOO_MANY_REQUESTS, "Too many sign-in attempts. Try again in 15 minutes.");
         }
-        UserAccount user = UserAccount.find("lower(email) = ?1", email).firstResult();
+        UserAccount user = UserAccount.find("select account from UserAccount account join fetch account.organization where lower(account.email) = ?1", email).firstResult();
         if (user == null || !user.active || !BcryptUtil.matches(request.password(), user.passwordHash)) {
             audit.failedLogin();
             throw new ApiException(Response.Status.UNAUTHORIZED, "Email or password is incorrect");
@@ -74,7 +74,7 @@ public class AuthService {
     public AuthIssue rotate(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) throw new ApiException(Response.Status.UNAUTHORIZED, "Session expired. Sign in again.");
         String hash = digest(rawToken);
-        RefreshToken existing = RefreshToken.find("tokenHash", hash).firstResult();
+        RefreshToken existing = RefreshToken.find("select refreshToken from RefreshToken refreshToken join fetch refreshToken.user account join fetch account.organization where refreshToken.tokenHash = ?1", hash).firstResult();
         if (existing == null) throw new ApiException(Response.Status.UNAUTHORIZED, "Session expired. Sign in again.");
         if (existing.revokedAt != null) {
             RefreshToken.update("revokedAt = ?1 where familyId = ?2 and revokedAt is null", Instant.now(), existing.familyId);
@@ -87,8 +87,7 @@ public class AuthService {
         }
         existing.revokedAt = Instant.now();
         AuthIssue next = issue(existing.user, existing.familyId);
-        RefreshToken replacement = RefreshToken.find("tokenHash", digest(next.refreshToken())).firstResult();
-        existing.replacedByHash = replacement.tokenHash;
+        existing.replacedByHash = digest(next.refreshToken());
         return next;
     }
 

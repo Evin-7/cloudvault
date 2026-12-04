@@ -102,7 +102,7 @@ async function assertRetentionLayout(page: Page, expectedColumns?: number) {
   return layout
 }
 
-test('retention cards stay readable at responsive widths and save unchanged policy values', async ({ page }) => {
+test('retention cards stay readable at responsive widths and save valid policy changes', async ({ page }) => {
   await signIn(page)
   await page.goto('/retention')
   await expect(page.getByRole('heading', { name: 'Retention policies' })).toBeVisible()
@@ -132,10 +132,13 @@ test('retention cards stay readable at responsive widths and save unchanged poli
       const enabledInput = finance.locator('input[name="enabled"]')
       const currentDays = await daysInput.inputValue()
       const currentlyEnabled = await enabledInput.isChecked()
+      const updatedDays = String(Number(currentDays) + 1)
+      await daysInput.fill(updatedDays)
+      await expect(finance.getByRole('button', { name: 'Save policy' })).toBeEnabled()
       const savedResponse = page.waitForResponse((response) => response.url().includes('/api/v1/retention/Finance') && response.request().method() === 'PUT')
       await finance.getByRole('button', { name: 'Save policy' }).click()
       expect((await savedResponse).ok()).toBeTruthy()
-      expect(await daysInput.inputValue()).toBe(currentDays)
+      expect(await daysInput.inputValue()).toBe(updatedDays)
       expect(await enabledInput.isChecked()).toBe(currentlyEnabled)
       await expect(page.getByText('Retention policy saved')).toBeVisible()
     }

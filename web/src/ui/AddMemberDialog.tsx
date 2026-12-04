@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { UserPlus } from 'lucide-react'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 import { Input } from './Input'
@@ -57,7 +56,7 @@ export function AddMemberDialog({
       <label className="cv-field"><span>Role</span><Select name="role" value={role} onValueChange={setRole} options={memberRoles.map((item) => ({ ...item, disabled: item.value === 'ADMIN' && !isAdmin }))} aria-label="New member role" /></label>
       <footer className="cv-dialog__footer">
         <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" loading={pending} loadingLabel="Adding member"><UserPlus size={16} aria-hidden="true" /> Add member</Button>
+        <Button type="submit" loading={pending} loadingLabel="Adding member">Add member</Button>
       </footer>
     </form>
   </Dialog>

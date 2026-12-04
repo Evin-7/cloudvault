@@ -681,3 +681,130 @@ textarea,
     font-size: 25px !important;
   }
 }
+
+/* Dashboard charts keep their SVG plot area separate from labels and legends. */
+.dashboard-grid > .panel {
+  min-width: 0;
+}
+
+.chart-panel {
+  container-name: activity-chart;
+  container-type: inline-size;
+}
+
+.chart-panel-heading {
+  align-items: center;
+}
+
+.chart-panel-heading > div {
+  min-width: 0;
+}
+
+.chart-panel-heading p {
+  white-space: nowrap;
+}
+
+.chart-panel-heading .chart-range-select {
+  width: 164px;
+  min-width: 164px;
+  flex: 0 0 164px;
+  height: 36px;
+  padding-inline: 10px;
+}
+
+.chart-area {
+  width: 100%;
+  min-width: 0;
+  height: 220px;
+}
+
+.donut-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  min-width: 0;
+  height: 220px;
+  margin: 6px auto 2px;
+}
+
+.donut-label {
+  inset: 0;
+  padding: 0;
+  text-align: center;
+}
+
+.donut-label strong {
+  max-width: calc(100% - 36px);
+  overflow: hidden;
+  color: var(--ink);
+  font-size: clamp(16px, 1.5vw, 22px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donut-label span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.legend-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 8px 8px;
+}
+
+.legend-list > a {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.legend-list i {
+  width: 8px;
+  height: 8px;
+}
+
+.legend-list span {
+  min-width: 0;
+  overflow: visible;
+  color: var(--muted-strong);
+  line-height: 1.35;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.legend-list b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-empty {
+  margin: 0 auto 12px;
+  text-align: center;
+}
+
+@container activity-chart (max-width: 470px) {
+  .chart-panel-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .chart-panel-heading .chart-range-select {
+    align-self: flex-end;
+    flex: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .chart-area,
+  .donut-wrap {
+    height: 220px;
+  }
+}

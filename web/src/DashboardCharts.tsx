@@ -6,6 +6,14 @@ import { LoadingState } from './ui/LoadingState'
 import { Select } from './ui/Select'
 
 const categoryColors = ['#6964d8', '#a39ff2', '#68b6a1', '#efb454', '#db8396']
+const emptyRingColor = 'var(--line-strong)'
+const tooltipStyle = {
+  border: '1px solid var(--line)',
+  borderRadius: 10,
+  backgroundColor: 'var(--surface-elevated)',
+  color: 'var(--ink)',
+  boxShadow: 'var(--shadow-overlay)',
+}
 
 export default function DashboardCharts({ data, loading, months, onMonthsChange }: {
   data?: Dashboard
@@ -22,34 +30,47 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
       return { month: label, count: data?.monthlyUploads.find((item) => item.month === label)?.count ?? 0 }
     })
   }, [data, months, today])
+  const categoryCounts = data?.categoryCounts ?? []
+  const positiveCategories = categoryCounts.flatMap((category, index) => category.count > 0
+    ? [{ ...category, color: categoryColors[index % categoryColors.length] }]
+    : [])
+  const hasCategoryData = (data?.totalDocuments ?? 0) > 0 && positiveCategories.length > 0
+  const pieData = hasCategoryData ? positiveCategories : [{ name: 'No documents', count: 1, color: emptyRingColor }]
+  const totalDocuments = Math.max(0, data?.totalDocuments ?? 0)
 
   return <div className="dashboard-grid">
     <section className="panel chart-panel">
-      <div className="panel-heading"><div><h2>Document activity</h2><p>Uploads over the last {months} months</p></div>
-        <Select className="select-button" aria-label="Chart date range" value={String(months)} onValueChange={(value) => onMonthsChange(Number(value))} options={[{ value: '3', label: 'Last 3 months' }, { value: '6', label: 'Last 6 months' }, { value: '12', label: 'Last 12 months' }]} />
+      <div className="panel-heading chart-panel-heading"><div><h2>Document activity</h2><p>Uploads over the last {months} months</p></div>
+        <Select className="select-button chart-range-select" aria-label="Chart date range" value={String(months)} onValueChange={(value) => onMonthsChange(Number(value))} options={[{ value: '3', label: 'Last 3 months' }, { value: '6', label: 'Last 6 months' }, { value: '12', label: 'Last 12 months' }]} />
       </div>
       {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : <div className="chart-area">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={activity} margin={{ top: 12, right: 4, left: -20, bottom: 0 }}>
-            <defs><linearGradient id="uploadGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6964d8" stopOpacity={.22} /><stop offset="95%" stopColor="#6964d8" stopOpacity={0} /></linearGradient></defs>
-            <CartesianGrid stroke="#ececf2" vertical={false} /><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#9395a5', fontSize: 11 }} dy={10} />
-            <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: '#9395a5', fontSize: 11 }} />
-            <Tooltip contentStyle={{ border: '1px solid #e7e7ee', borderRadius: 10, boxShadow: '0 8px 22px #24244414' }} />
-            <Area type="monotone" dataKey="count" name="Uploads" stroke="#6964d8" strokeWidth={2.5} fill="url(#uploadGradient)" activeDot={{ r: 5, strokeWidth: 2, fill: '#fff' }} isAnimationActive={false} />
+          <AreaChart data={activity} margin={{ top: 12, right: 12, left: 0, bottom: 8 }}>
+            <defs><linearGradient id="uploadGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" stopOpacity={.22} /><stop offset="95%" stopColor="var(--primary)" stopOpacity={0} /></linearGradient></defs>
+            <CartesianGrid stroke="var(--line)" vertical={false} /><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} dy={8} />
+            <YAxis width={48} allowDecimals={false} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
+            <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'var(--ink)' }} itemStyle={{ color: 'var(--muted-strong)' }} />
+            <Area type="monotone" dataKey="count" name="Uploads" stroke="var(--primary)" strokeWidth={2.5} fill="url(#uploadGradient)" activeDot={{ r: 5, strokeWidth: 2, fill: 'var(--surface)' }} isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       </div>}
     </section>
     <section className="panel breakdown-panel">
       <div className="panel-heading"><div><h2>By category</h2><p>Document distribution</p></div><Link className="text-link" to="/documents">Browse</Link></div>
-      {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : data?.categoryCounts.length ? <>
-        <div className="donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart>
-          <Pie data={data.categoryCounts} dataKey="count" nameKey="name" innerRadius={57} outerRadius={77} paddingAngle={data.categoryCounts.length > 1 ? 4 : 0} stroke="none" isAnimationActive={false}>
-            {data.categoryCounts.map((item, index) => <Cell key={item.name} fill={categoryColors[index % categoryColors.length]} />)}
-          </Pie><Tooltip />
-        </PieChart></ResponsiveContainer><div className="donut-label"><strong>{data.totalDocuments}</strong><span>files</span></div></div>
-        <div className="legend-list">{data.categoryCounts.slice(0, 4).map((category, index) => <Link to={`/documents?category=${encodeURIComponent(category.name)}`} key={category.name}><i style={{ backgroundColor: categoryColors[index % categoryColors.length] }} /><span>{category.name}</span><b>{category.count}</b></Link>)}</div>
-      </> : <p className="empty-inline">Categories appear as files are added.</p>}
+      {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : <>
+        <div className="donut-wrap">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+              <Pie data={pieData} dataKey="count" nameKey="name" cx="50%" cy="50%" innerRadius="62%" outerRadius="75%" paddingAngle={hasCategoryData && positiveCategories.length > 1 ? 2 : 0} stroke="none" isAnimationActive={false}>
+                {pieData.map((item, index) => <Cell key={`${item.name}-${index}`} fill={item.color} />)}
+              </Pie>
+              {hasCategoryData && <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'var(--ink)' }} itemStyle={{ color: 'var(--muted-strong)' }} />}
+            </PieChart>
+          </ResponsiveContainer>
+          <div className="donut-label"><strong>{totalDocuments.toLocaleString('en-US')}</strong><span>{totalDocuments === 1 ? 'file' : 'files'}</span></div>
+        </div>
+        {hasCategoryData ? <div className="legend-list">{categoryCounts.map((category, index) => <Link to={`/documents?category=${encodeURIComponent(category.name)}`} key={category.name} title={category.name}><i style={{ backgroundColor: categoryColors[index % categoryColors.length] }} /><span>{category.name}</span><b>{category.count.toLocaleString('en-US')}</b></Link>)}</div> : <p className="empty-inline donut-empty">No documents yet</p>}
+      </>}
     </section>
   </div>
 }

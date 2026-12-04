@@ -48,7 +48,7 @@ export function UploadFilesDialog({
       </ul>}
       <footer className="cv-dialog__footer">
         <Button type="button" variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="button" loading={busy} loadingLabel="Uploading files" disabled={!files.length} onClick={() => void submit()}><Upload size={15} aria-hidden="true" /> Upload {files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : 'files'}</Button>
+        <Button type="button" loading={busy} loadingLabel="Uploading files" disabled={!files.length} onClick={() => void submit()}>Upload {files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : 'files'}</Button>
       </footer>
     </div>
   </Dialog>

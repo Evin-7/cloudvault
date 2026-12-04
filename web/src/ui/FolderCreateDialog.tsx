@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderPlus } from 'lucide-react'
 import { api, type Folder as FolderRecord, type Page } from '../api'
 import { feedback } from '../lib/feedback'
 import { Button } from './Button'
@@ -46,7 +45,7 @@ export function FolderCreateDialog({ open, onOpenChange }: { open: boolean; onOp
       </label>
       <footer className="cv-dialog__footer">
         <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" loading={create.isPending} loadingLabel="Creating folder"><FolderPlus size={16} aria-hidden="true" /> Create folder</Button>
+        <Button type="submit" loading={create.isPending} loadingLabel="Creating folder">Create folder</Button>
       </footer>
     </form>
   </Dialog>

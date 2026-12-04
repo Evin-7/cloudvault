@@ -13,6 +13,7 @@ export function Dialog({
   description,
   size = 'md',
   alertDialog = false,
+  preventClose = false,
   children,
   className,
 }: {
@@ -22,10 +23,11 @@ export function Dialog({
   description?: string
   size?: DialogSize
   alertDialog?: boolean
+  preventClose?: boolean
   children: ReactNode
   className?: string
 }) {
-  return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+  return <DialogPrimitive.Root open={open} onOpenChange={(nextOpen) => { if (preventClose && !nextOpen) return; onOpenChange(nextOpen) }}>
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="cv-dialog__overlay" />
       <DialogPrimitive.Content role={alertDialog ? 'alertdialog' : 'dialog'} className={clsx('cv-dialog__content', `cv-dialog__content--${size}`, className)}>
@@ -35,7 +37,7 @@ export function Dialog({
             {description && <DialogPrimitive.Description className="cv-dialog__description">{description}</DialogPrimitive.Description>}
           </div>
           <DialogPrimitive.Close asChild>
-            <button type="button" className="cv-dialog__close" aria-label="Close dialog"><X size={17} aria-hidden="true" /></button>
+            <button type="button" className="cv-dialog__close" aria-label="Close dialog" disabled={preventClose}><X size={17} aria-hidden="true" /></button>
           </DialogPrimitive.Close>
         </header>
         {children}

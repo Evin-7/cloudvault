@@ -95,7 +95,19 @@ test('People forms, themed role controls and snackbar recovery', async ({ page }
   await mkdir(screenshotDirectory, { recursive: true })
   await signIn(page)
 
-  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontFamily)).toContain('IBM Plex Sans')
+  const typography = await page.evaluate(async () => {
+    await document.fonts.ready
+    return {
+      family: getComputedStyle(document.body).fontFamily,
+      loaded: Array.from(document.fonts).some((font) => font.family.replaceAll('"', '') === 'Noto Sans Variable' && font.status === 'loaded'),
+      bodyWeight: getComputedStyle(document.body).fontWeight,
+      headingWeight: getComputedStyle(document.querySelector('.page-heading h1')!).fontWeight,
+      buttonWeight: getComputedStyle(document.querySelector('.button')!).fontWeight,
+    }
+  })
+  expect(typography.family).toContain('Noto Sans Variable')
+  expect(typography.loaded).toBe(true)
+  expect(typography).toMatchObject({ bodyWeight: '400', headingWeight: '600', buttonWeight: '500' })
   await page.getByRole('link', { name: 'People' }).click()
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
   await expectNoVisibleNativeSelect(page)
@@ -117,6 +129,25 @@ test('People forms, themed role controls and snackbar recovery', async ({ page }
   await expect(dialog).toBeVisible()
   await expect(dialog.getByLabel('Full name')).toBeVisible()
   await expect(dialog.getByLabel('Temporary password')).toBeVisible()
+  const addButton = dialog.getByRole('button', { name: 'Add member' })
+  const buttonLayout = await addButton.evaluate((element) => ({
+    display: getComputedStyle(element).display,
+    direction: getComputedStyle(element).flexDirection,
+    whiteSpace: getComputedStyle(element).whiteSpace,
+    iconShrink: getComputedStyle(element.querySelector('svg')!).flexShrink,
+    width: element.getBoundingClientRect().width,
+    footerWidth: element.parentElement!.getBoundingClientRect().width,
+  }))
+  expect(buttonLayout.display).toMatch(/^(flex|inline-flex)$/)
+  expect(buttonLayout).toMatchObject({ direction: 'row', whiteSpace: 'nowrap', iconShrink: '0' })
+  expect(buttonLayout.width).toBeLessThan(buttonLayout.footerWidth)
+  await expect.poll(() => dialog.evaluate((element) => getComputedStyle(element).opacity)).toBe('1')
+  const modalBackground = await dialog.evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(modalBackground).not.toBe('rgba(0, 0, 0, 0)')
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+  await expect.poll(() => dialog.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(30, 41, 59)')
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'light' })
+  await expect.poll(() => dialog.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(255, 255, 255)')
   const roleSelector = dialog.getByRole('combobox', { name: 'New member role' })
   await roleSelector.click()
   await page.getByRole('option', { name: 'Viewer' }).click()
@@ -133,29 +164,38 @@ test('People forms, themed role controls and snackbar recovery', async ({ page }
   await expect(dialog.getByLabel('Work email')).toHaveValue('taylor@example.test')
   const layers = await page.evaluate(() => ({
     toast: Number(getComputedStyle(document.querySelector('[data-sonner-toaster]')!).zIndex),
+    toastBackground: getComputedStyle(document.querySelector('[data-sonner-toast]')!).backgroundColor,
     dialog: Number(getComputedStyle(document.querySelector('.cv-dialog__content')!).zIndex),
   }))
   expect(layers.toast).toBeGreaterThan(layers.dialog)
+  expect(layers.toastBackground).not.toBe('rgba(0, 0, 0, 0)')
   await page.screenshot({ path: path.join(screenshotDirectory, 'people-add-member-error.png'), fullPage: true })
 
   await dialog.getByRole('button', { name: 'Add member' }).click()
   await expect(page.getByText('Member added')).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(1)
   await expect(page.getByRole('dialog', { name: 'Add member' })).toHaveCount(0)
   await expect(page.getByText('3 members', { exact: true })).toBeVisible()
   await dismissToasts(page)
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect.poll(() => page.locator('.sidebar').evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0)
-  await page.getByRole('button', { name: 'Add member' }).click()
-  const mobileDialog = page.getByRole('dialog', { name: 'Add member' })
-  const dialogBounds = await mobileDialog.boundingBox()
-  expect(dialogBounds).not.toBeNull()
-  expect(dialogBounds!.x).toBeGreaterThanOrEqual(0)
-  expect(dialogBounds!.y).toBeGreaterThanOrEqual(0)
-  expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(390)
-  expect(dialogBounds!.y + dialogBounds!.height).toBeLessThanOrEqual(844)
-  await page.screenshot({ path: path.join(screenshotDirectory, 'people-mobile-dialog.png'), fullPage: true })
-  await mobileDialog.getByRole('button', { name: 'Cancel' }).click()
+  for (const width of [320, 360, 375, 390, 414, 768, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `horizontal overflow at ${width}px`).toBeLessThanOrEqual(width)
+    if (width <= 760) await expect.poll(() => page.locator('.sidebar').evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0)
+    await page.getByRole('button', { name: 'Add member' }).click()
+    const responsiveDialog = page.getByRole('dialog', { name: 'Add member' })
+    await expect(responsiveDialog).toBeVisible()
+    const dialogBounds = await responsiveDialog.boundingBox()
+    expect(dialogBounds).not.toBeNull()
+    expect(dialogBounds!.x).toBeGreaterThanOrEqual(0)
+    expect(dialogBounds!.y).toBeGreaterThanOrEqual(0)
+    expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(width)
+    expect(dialogBounds!.y + dialogBounds!.height).toBeLessThanOrEqual(844)
+    if (width <= 420) expect(dialogBounds!.width).toBe(width - 32)
+    if (width === 390) await page.screenshot({ path: path.join(screenshotDirectory, 'people-mobile-dialog.png') })
+    await responsiveDialog.press('Escape')
+    await expect(responsiveDialog).toHaveCount(0)
+  }
 })
 
 test('retention cards stay readable and separate at desktop and mobile widths', async ({ page }) => {

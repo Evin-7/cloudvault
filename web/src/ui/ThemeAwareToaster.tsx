@@ -9,5 +9,5 @@ export function ThemeAwareToaster() {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     return () => observer.disconnect()
   }, [])
-  return <Toaster position="bottom-right" theme={theme} visibleToasts={3} closeButton icons={snackbarIcons} toastOptions={{ duration: 4000 }} />
+  return <Toaster position="bottom-right" theme={theme} visibleToasts={3} expand gap={10} closeButton icons={snackbarIcons} toastOptions={{ duration: 4000 }} />
 }

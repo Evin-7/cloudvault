@@ -41,9 +41,9 @@ export function UsersPage() {
     mutationFn: (member: NewMember) => api.post('/users', member),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['users'] })
-      feedback.success('Member added')
+      feedback.success('Member added', 'member-create')
     },
-    onError: (error) => feedback.error(error, 'Could not add the member. Try again.'),
+    onError: (error) => feedback.error(error, 'Could not add the member. Try again.', 'member-create'),
   })
   const roleMutation = useMutation({
     mutationFn: ({ id, role }: { id: string; role: string }) => api.patch(`/users/${id}/role`, { role }),
@@ -89,7 +89,7 @@ export function UsersPage() {
 
   return <div className="page-enter">
     <div className="page-heading">
-      <div><span className="eyebrow">WORKSPACE ADMINISTRATION</span><h1>People</h1><p>Manage workspace access.</p></div>
+      <div><span className="eyebrow">Workspace administration</span><h1>People</h1><p>Manage workspace access.</p></div>
       <Button onClick={() => setAddOpen(true)}><UserPlus size={16} aria-hidden="true" /> Add member</Button>
     </div>
     <section className="panel document-panel people-panel">

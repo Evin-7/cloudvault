@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-overlay);
-  background: rgb(15 23 42 / 48%);
+  background: rgb(15 23 42 / 50%);
   animation: cv-dialog-fade-in 140ms ease-out;
 }
 
@@ -12,22 +12,23 @@
   left: 50%;
   z-index: var(--z-overlay);
   display: flex;
-  max-height: min(760px, calc(100dvh - 32px));
+  max-height: calc(100dvh - 32px);
   flex-direction: column;
   transform: translate(-50%, -50%);
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius-dialog, 10px);
   background: var(--surface-elevated);
+  opacity: 1;
   color: var(--ink);
   box-shadow: var(--shadow-overlay);
   outline: none;
   animation: cv-dialog-rise 160ms ease-out;
 }
 
-.cv-dialog__content--sm { width: min(400px, calc(100vw - 24px)); }
-.cv-dialog__content--md { width: min(520px, calc(100vw - 24px)); }
-.cv-dialog__content--lg { width: min(720px, calc(100vw - 24px)); }
+.cv-dialog__content--sm { width: min(400px, calc(100vw - 32px)); }
+.cv-dialog__content--md { width: min(520px, calc(100vw - 32px)); }
+.cv-dialog__content--lg { width: min(520px, calc(100vw - 32px)); }
 
 .cv-dialog__header {
   display: flex;
@@ -47,7 +48,7 @@
 
 .cv-dialog-form { display: grid; min-height: 0; gap: 16px; padding: 0 24px 22px; overflow-y: auto; }
 .cv-dialog__footer { display: flex; align-items: center; justify-content: flex-end; gap: 9px; padding-top: 4px; }
-.cv-confirmation-content { padding: 0 24px 22px; }
+.cv-confirmation-content { padding: 0 24px 22px; overflow-y: auto; }
 .cv-confirmation-icon { display: grid; width: 40px; height: 40px; place-items: center; margin-bottom: 17px; border-radius: var(--radius-control); background: var(--primary-tint); color: var(--primary); }
 .cv-confirmation-icon.is-destructive { background: var(--danger-tint); color: var(--danger); }
 .cv-confirmation-content .cv-dialog__footer { padding-top: 0; }
@@ -75,13 +76,13 @@
 .cv-upload-files li button:hover { background: var(--surface-muted); color: var(--danger); }
 
 @keyframes cv-dialog-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes cv-dialog-rise { from { opacity: .75; transform: translate(-50%, calc(-50% + 6px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes cv-dialog-rise { from { transform: translate(-50%, calc(-50% + 6px)); } to { transform: translate(-50%, -50%); } }
 
 @media (max-width: 520px) {
-  .cv-dialog__content { max-height: calc(100dvh - 20px); }
-  .cv-dialog__header { padding: 18px 18px 14px; }
-  .cv-dialog-form { padding: 0 18px 18px; }
-  .cv-confirmation-content { padding: 0 18px 18px; }
+  .cv-dialog__content { max-height: calc(100dvh - 32px); }
+  .cv-dialog__header { padding: 20px 20px 14px; }
+  .cv-dialog-form { padding: 0 20px 20px; }
+  .cv-confirmation-content { padding: 0 20px 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

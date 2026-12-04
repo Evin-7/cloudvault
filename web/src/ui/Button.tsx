@@ -26,11 +26,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return <button
     {...props}
     ref={ref}
-    className={clsx('inline-flex items-center justify-center gap-2 rounded-ui font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-60', sizeClasses[size], variantClasses[variant], className)}
+    className={clsx('ui-button inline-flex flex-row flex-nowrap items-center justify-center gap-2 whitespace-nowrap rounded-ui font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-60', sizeClasses[size], variantClasses[variant], className)}
     disabled={disabled || loading}
     aria-busy={loading || undefined}
   >
     {loading && <LoaderCircle className="spin size-4 shrink-0" aria-hidden="true" />}
-    <span>{loading && loadingLabel ? loadingLabel : children}</span>
+    <span className="ui-button__content">{loading && loadingLabel ? loadingLabel : children}</span>
   </button>
 })

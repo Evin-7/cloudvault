@@ -40,32 +40,39 @@ describe('CloudVault application entry and authentication', () => {
 
   it('shows a safe snackbar login error without leaving the sign-in form', async () => {
     const post = vi.spyOn(api, 'post')
-      .mockRejectedValueOnce(new Error('No active session'))
       .mockRejectedValueOnce({ response: { data: { message: 'Email or password is incorrect' } } })
     renderApp('/login')
 
     await screen.findByRole('heading', { name: 'Sign in' })
     fireEvent.change(screen.getByLabelText('Work email'), { target: { value: 'person@example.test' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'incorrect-password' } })
-    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+    const submit = screen.getByRole('button', { name: /sign in/i })
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
 
-    expect(await screen.findByText('We could not verify those details. Check your email and password, then try again.')).toBeInTheDocument()
-    expect(document.querySelector('.form-error')).not.toBeInTheDocument()
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText(/could not verify those details/i)).toBeInTheDocument()
+    expect(document.querySelector('.form-error')).not.toBeInTheDocument()
     expect(post).toHaveBeenCalledWith('/auth/login', expect.any(Object))
   })
 
-  it('uses one snackbar and focuses an invalid field without browser validation copy', async () => {
+  it('shows field validation and keeps submit disabled until the fields are valid', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(new Error('No active session'))
     renderApp('/login')
     await screen.findByRole('heading', { name: 'Sign in' })
-    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
-
     const email = screen.getByLabelText('Work email')
-    expect(email).toHaveAttribute('aria-invalid', 'true')
-    expect(email).toHaveFocus()
-    expect(await screen.findByText('Please complete the required fields and try again.')).toBeInTheDocument()
+    const submit = screen.getByRole('button', { name: /sign in/i })
+    expect(submit).toBeDisabled()
+    fireEvent.change(email, { target: { value: 'not-an-email' } })
+    fireEvent.blur(email)
+    await waitFor(() => expect(email).toHaveAttribute('aria-invalid', 'true'))
+    expect(await screen.findByText('Enter a valid email address.')).toBeInTheDocument()
+    expect(submit).toBeDisabled()
+    fireEvent.change(email, { target: { value: 'person@example.test' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'existing-password' } })
+    await waitFor(() => expect(submit).toBeEnabled())
     expect(document.querySelector('.form-error')).not.toBeInTheDocument()
+    expect(document.querySelector('.cv-form-field__error')).not.toBeInTheDocument()
   })
 })
 

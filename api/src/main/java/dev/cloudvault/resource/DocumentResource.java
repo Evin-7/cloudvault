@@ -15,6 +15,8 @@ import dev.cloudvault.storage.UploadValidator;
 import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -28,6 +30,8 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import java.io.IOException;
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -56,11 +60,32 @@ public class DocumentResource {
             @QueryParam("createdBefore") String createdBefore, @QueryParam("sortBy") String sortBy,
             @QueryParam("sortDirection") String sortDirection, @QueryParam("page") Integer page,
             @QueryParam("size") Integer size) {
+        validateDateRange(createdAfter, createdBefore);
         UUID folder = parseOptionalUuid(folderId, "folder");
         int safePage = Math.max(0, page == null ? 0 : page);
         int safeSize = Math.clamp(size == null ? 10 : size, 1, 100);
         return documents.list(actor.organizationId(), collection, search, category, fileType, status, folder,
                 createdAfter, createdBefore, sortBy, sortDirection, safePage, safeSize);
+    }
+
+    private static void validateDateRange(String createdAfter, String createdBefore) {
+        Instant start = parseOptionalInstant(createdAfter, "createdAfter");
+        Instant end = parseOptionalInstant(createdBefore, "createdBefore");
+        if (start != null && end != null && end.isBefore(start)) {
+            throw new ApiException(Response.Status.BAD_REQUEST,
+                    "The end date cannot be earlier than the start date.",
+                    java.util.Map.of("createdBefore", "Choose an end date on or after the start date."));
+        }
+    }
+
+    private static Instant parseOptionalInstant(String value, String field) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeException error) {
+            throw new ApiException(Response.Status.BAD_REQUEST,
+                    "Choose a valid date range.", java.util.Map.of(field, "Choose a valid date."));
+        }
     }
 
     @POST @Consumes(MediaType.MULTIPART_FORM_DATA) @Produces(MediaType.APPLICATION_JSON)
@@ -84,7 +109,7 @@ public class DocumentResource {
 
     @PATCH @Path("/{id}") @Consumes(MediaType.APPLICATION_JSON) @Produces(MediaType.APPLICATION_JSON)
     @RolesAllowed({"ADMIN", "MANAGER", "EMPLOYEE"})
-    public DocumentView update(@PathParam("id") UUID id, DocumentService.UpdateDocument request) {
+    public DocumentView update(@PathParam("id") UUID id, @Valid DocumentService.UpdateDocument request) {
         return documents.update(actor.organizationId(), actor.user(), id, request);
     }
 
@@ -138,7 +163,7 @@ public class DocumentResource {
 
     @POST @Path("/{id}/copy") @Consumes(MediaType.APPLICATION_JSON) @Produces(MediaType.APPLICATION_JSON)
     @RolesAllowed({"ADMIN", "MANAGER", "EMPLOYEE"})
-    public Response copy(@PathParam("id") UUID id, CopyRequest request) {
+    public Response copy(@PathParam("id") UUID id, @Valid CopyRequest request) {
         UUID orgId = actor.organizationId(); String key = objectKey(orgId, UUID.randomUUID(), 1);
         try { storage.copy(documents.objectKey(orgId, id), key); return Response.status(Response.Status.CREATED).entity(documents.copy(orgId, actor.user(), id, request == null ? null : request.folderId(), request == null ? null : request.name(), key)).build(); }
         catch (RuntimeException error) { cleanupFailedUpload(key, error); throw error; }
@@ -163,7 +188,7 @@ public class DocumentResource {
     public DocumentView unfavorite(@PathParam("id") UUID id) { return documents.toggleFavorite(actor.organizationId(), actor.user(), id, false); }
 
     @POST @Path("/{id}/legal-hold") @RolesAllowed({"ADMIN", "MANAGER"}) @Consumes(MediaType.APPLICATION_JSON) @Produces(MediaType.APPLICATION_JSON)
-    public DocumentView legalHold(@PathParam("id") UUID id, LegalHoldRequest request) { return documents.setLegalHold(actor.organizationId(), actor.user(), id, request.held()); }
+    public DocumentView legalHold(@PathParam("id") UUID id, @Valid LegalHoldRequest request) { return documents.setLegalHold(actor.organizationId(), actor.user(), id, request.held()); }
 
     @DELETE @Path("/{id}/purge") @RolesAllowed("ADMIN")
     public Response permanentlyDelete(@PathParam("id") UUID id) {
@@ -201,7 +226,7 @@ public class DocumentResource {
     }
     private static boolean safePreviewType(String contentType) { return contentType.equals("application/pdf") || contentType.startsWith("image/") || contentType.equals("text/plain"); }
 
-    public record LegalHoldRequest(boolean held) {}
-    public record CopyRequest(UUID folderId, String name) {}
+    public record LegalHoldRequest(@NotNull Boolean held) {}
+    public record CopyRequest(UUID folderId, @Size(max = 240) String name) {}
     public record PresignedUrl(String url, int expiresInSeconds) {}
 }

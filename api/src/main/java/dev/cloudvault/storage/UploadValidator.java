@@ -3,8 +3,6 @@ package dev.cloudvault.storage;
 import dev.cloudvault.exception.ApiException;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.io.InputStream;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -15,6 +13,7 @@ import java.util.zip.ZipFile;
 import jakarta.ws.rs.core.Response;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import java.util.Map;
 
 @ApplicationScoped
 public class UploadValidator {
@@ -22,19 +21,19 @@ public class UploadValidator {
     @ConfigProperty(name = "cloudvault.storage.max-file-size", defaultValue = "26214400") long maxBytes;
 
     public UploadMetadata inspect(FileUpload upload) {
-        if (upload == null || upload.uploadedFile() == null) throw new ApiException(Response.Status.BAD_REQUEST, "Choose a file to upload");
+        if (upload == null || upload.uploadedFile() == null) throw invalid(Response.Status.BAD_REQUEST, "Choose a file to upload.", "Choose a file.");
         long size = upload.size();
-        if (size <= 0) throw new ApiException(Response.Status.BAD_REQUEST, "The file is empty");
-        if (size > Math.min(maxBytes, FALLBACK_MAX_BYTES)) throw new ApiException(Response.Status.REQUEST_ENTITY_TOO_LARGE, "Files must be 25 MB or smaller");
+        if (size <= 0) throw invalid(Response.Status.BAD_REQUEST, "The file is empty.", "Choose a non-empty file.");
+        if (size > Math.min(maxBytes, FALLBACK_MAX_BYTES)) throw invalid(Response.Status.REQUEST_ENTITY_TOO_LARGE, "Files must be 25 MB or smaller.", "Choose a file no larger than 25 MB.");
         String fileName = sanitizeName(upload.fileName());
         String extension = extension(fileName);
         try {
             byte[] header = new byte[16];
-            try (InputStream stream = java.nio.file.Files.newInputStream(upload.uploadedFile())) { if (stream.read(header) < 1) throw new ApiException(Response.Status.BAD_REQUEST, "The uploaded file could not be read"); }
+            try (InputStream stream = java.nio.file.Files.newInputStream(upload.uploadedFile())) { if (stream.read(header) < 1) throw invalid(Response.Status.BAD_REQUEST, "The uploaded file could not be read.", "The file could not be read."); }
             String contentType = detect(extension, header, upload.uploadedFile());
             return new UploadMetadata(fileName, contentType, size, checksum(upload.uploadedFile()));
         } catch (java.io.IOException error) {
-            throw new ApiException(Response.Status.BAD_REQUEST, "The uploaded file could not be validated");
+            throw invalid(Response.Status.BAD_REQUEST, "The uploaded file could not be validated.", "The file could not be validated.");
         }
     }
 
@@ -45,14 +44,14 @@ public class UploadValidator {
         if (extension.equals("gif") && (ascii(h, "GIF87a") || ascii(h, "GIF89a"))) return "image/gif";
         if (extension.equals("webp") && ascii(h, "RIFF") && new String(h, 8, 4, StandardCharsets.US_ASCII).equals("WEBP")) return "image/webp";
         if (extension.equals("docx") || extension.equals("xlsx") || extension.equals("pptx")) {
-            if (!starts(h, new int[]{0x50, 0x4b, 0x03, 0x04}) || !validOfficeZip(file, extension)) throw new ApiException(Response.Status.UNSUPPORTED_MEDIA_TYPE, "The office document is not a valid Office Open XML file");
+            if (!starts(h, new int[]{0x50, 0x4b, 0x03, 0x04}) || !validOfficeZip(file, extension)) throw invalid(Response.Status.UNSUPPORTED_MEDIA_TYPE, "The office document is not a valid Office Open XML file.", "Choose a valid Office Open XML document.");
             return switch (extension) { case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; case "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"; default -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"; };
         }
         if (extension.equals("txt") || extension.equals("md") || extension.equals("csv") || extension.equals("log")) {
-            if (contains(h, (byte) 0)) throw new ApiException(Response.Status.UNSUPPORTED_MEDIA_TYPE, "This text file contains binary data");
+            if (contains(h, (byte) 0)) throw invalid(Response.Status.UNSUPPORTED_MEDIA_TYPE, "This text file contains binary data.", "Choose a valid text file.");
             return extension.equals("csv") ? "text/csv" : "text/plain";
         }
-        throw new ApiException(Response.Status.UNSUPPORTED_MEDIA_TYPE, "Allowed files: PDF, PNG, JPEG, GIF, WebP, text, CSV, and Office Open XML");
+        throw invalid(Response.Status.UNSUPPORTED_MEDIA_TYPE, "Allowed files: PDF, PNG, JPEG, GIF, WebP, text, CSV, and Office Open XML.", "Choose a supported file type.");
     }
 
     private static boolean validOfficeZip(java.nio.file.Path path, String extension) throws java.io.IOException {
@@ -81,13 +80,17 @@ public class UploadValidator {
     }
 
     private static String sanitizeName(String value) {
-        if (value == null || value.isBlank()) throw new ApiException(Response.Status.BAD_REQUEST, "File name is required");
+        if (value == null || value.isBlank()) throw invalid(Response.Status.BAD_REQUEST, "File name is required.", "A file name is required.");
         String normalized = java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFC);
         normalized = normalized.replace('\\', '/');
         normalized = normalized.substring(normalized.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}]", "").trim();
         normalized = normalized.replaceAll("[^\\p{L}\\p{N} ._()\\-]", "_");
-        if (normalized.isBlank() || normalized.equals(".") || normalized.equals("..")) throw new ApiException(Response.Status.BAD_REQUEST, "File name is not valid");
-        return normalized.substring(0, Math.min(normalized.length(), 240));
+        if (normalized.isBlank() || normalized.equals(".") || normalized.equals("..")) throw invalid(Response.Status.BAD_REQUEST, "File name is not valid.", "Choose a valid file name.");
+        if (normalized.length() > 240) throw invalid(Response.Status.BAD_REQUEST, "File names must be 240 characters or fewer.", "Use a file name with 240 characters or fewer.");
+        return normalized;
+    }
+    private static ApiException invalid(Response.Status status, String message, String fieldMessage) {
+        return new ApiException(status, message, Map.of("file", fieldMessage));
     }
     private static String extension(String fileName) { int dot = fileName.lastIndexOf('.'); return dot < 0 ? "" : fileName.substring(dot + 1).toLowerCase(Locale.ROOT); }
     private static boolean starts(byte[] actual, int[] expected) { if (actual.length < expected.length) return false; for (int i = 0; i < expected.length; i++) if ((actual[i] & 0xff) != expected[i]) return false; return true; }

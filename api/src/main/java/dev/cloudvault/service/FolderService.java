@@ -56,7 +56,7 @@ public class FolderService {
         boolean duplicate = parent == null
                 ? FolderEntity.find("organization.id = ?1 and parent is null and name = ?2", organization.id, clean).firstResult() != null
                 : FolderEntity.find("organization.id = ?1 and parent.id = ?2 and name = ?3", organization.id, parent.id, clean).firstResult() != null;
-        if (duplicate) throw new ApiException(Response.Status.CONFLICT, "A folder with that name already exists here");
+        if (duplicate) throw duplicateName();
         FolderEntity folder = new FolderEntity(); folder.id = UUID.randomUUID(); folder.organization = organization; folder.parent = parent;
         folder.name = clean; folder.createdBy = actor; folder.createdAt = Instant.now(); folder.updatedAt = folder.createdAt; folder.persist();
         audit.record(organization, actor, actor.fullName, "FOLDER_CREATED", "FOLDER", folder.id, folder.name, "SUCCESS");
@@ -64,7 +64,13 @@ public class FolderService {
     }
     @Transactional
     public FolderView rename(UUID organizationId, UserAccount actor, UUID id, String name) {
-        FolderEntity folder = requireFolder(organizationId, id); folder.name = validateName(name); folder.updatedAt = Instant.now();
+        FolderEntity folder = requireFolder(organizationId, id);
+        String clean = validateName(name);
+        boolean duplicate = folder.parent == null
+                ? FolderEntity.find("organization.id = ?1 and parent is null and name = ?2 and id <> ?3", organizationId, clean, id).firstResult() != null
+                : FolderEntity.find("organization.id = ?1 and parent.id = ?2 and name = ?3 and id <> ?4", organizationId, folder.parent.id, clean, id).firstResult() != null;
+        if (duplicate) throw duplicateName();
+        folder.name = clean; folder.updatedAt = Instant.now();
         audit.record(folder.organization, actor, actor.fullName, "FOLDER_RENAMED", "FOLDER", folder.id, folder.name, "SUCCESS");
         return FolderView.from(folder, StoredDocument.count("organization.id = ?1 and folder.id = ?2 and status <> ?3", organizationId, id, DocumentStatus.TRASHED.name()));
     }
@@ -82,9 +88,14 @@ public class FolderService {
         return folder;
     }
     private static String validateName(String value) {
-        if (value == null || value.isBlank()) throw new ApiException(Response.Status.BAD_REQUEST, "Folder name is required");
+        if (value == null || value.isBlank()) throw new ApiException(Response.Status.BAD_REQUEST, "Folder name is required.", Map.of("name", "Enter a folder name."));
         String name = value.strip().replaceAll("[\\p{Cntrl}/\\\\]", "");
-        if (name.isBlank() || name.equals(".") || name.equals("..")) throw new ApiException(Response.Status.BAD_REQUEST, "Folder name is invalid");
-        return name.substring(0, Math.min(name.length(), 140));
+        if (name.isBlank() || name.equals(".") || name.equals("..")) throw new ApiException(Response.Status.BAD_REQUEST, "Folder name is invalid.", Map.of("name", "Enter a valid folder name."));
+        if (name.length() > 140) throw new ApiException(Response.Status.BAD_REQUEST, "Folder names must be 140 characters or fewer.", Map.of("name", "Use 140 characters or fewer."));
+        return name;
+    }
+
+    private static ApiException duplicateName() {
+        return new ApiException(Response.Status.CONFLICT, "A folder with that name already exists here.", Map.of("name", "A folder with that name already exists here."));
     }
 }

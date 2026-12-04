@@ -162,6 +162,10 @@
   min-width: 0;
 }
 
+.settings-field-v2 > label:first-child {
+  min-width: 0;
+}
+
 .settings-field-v2 .cv-input {
   width: 100%;
   max-width: none;

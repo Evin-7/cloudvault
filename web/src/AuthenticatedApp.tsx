@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { Archive, ArrowDownToLine, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Command, Copy, File, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
 import { api, formatBytes, initials, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSummary } from './api'
 import { useAuth } from './auth'
@@ -16,6 +18,9 @@ import { DropdownMenu, type DropdownMenuItem } from './ui/DropdownMenu'
 import { FolderCreateDialog } from './ui/FolderCreateDialog'
 import { Input } from './ui/Input'
 import { Select } from './ui/Select'
+import { FormField } from './ui/FormField'
+import { applyAllowlistedFieldErrors } from './ui/fieldErrors'
+import { documentMetadataSchema, renameFolderSchema, retentionSchema, versionUploadSchema, type DocumentMetadataValues, type RenameFolderValues, type RetentionValues, type VersionUploadValues } from './ui/formSchemas'
 import { UploadFilesDialog } from './ui/UploadFilesDialog'
 import { IconButton } from './ui/IconButton'
 import { Button } from './ui/Button'
@@ -24,6 +29,7 @@ import { BrandLogo } from './ui/BrandLogo'
 import { EmptyState, type EmptyStateProps } from './ui/EmptyState'
 import SettingsPage from './SettingsPage'
 import { applyPersonalThemePreference, getPersonalThemePreference } from './themePreference'
+import './document-form.css'
 
 const navItems = [
   { label: 'Overview', path: '/dashboard', icon: Home, group: 'Workspace' },
@@ -224,6 +230,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
   const queryClient = useQueryClient()
   const currentUser = useAuth((state) => state.user)
   const canPurge = currentUser?.role === 'ADMIN'
+  const storageSummary = useQuery({ queryKey: ['workspace-summary'], queryFn: async () => (await api.get<WorkspaceSummary>('/workspace/summary')).data, staleTime: 60_000 })
   const collectionConfig = {
     all: { title: 'All documents', description: 'A secure, searchable home for your business files.', upload: true, createFolder: true, statusFilter: true },
     favorites: { title: 'Favorites', description: 'Your starred documents, ready to find again.', upload: false, createFolder: false, statusFilter: false },
@@ -417,7 +424,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
       <button className="text-link" onClick={() => { setCategory(''); setFileType(''); setStatus(''); setCreatedAfter(''); setCreatedBefore(''); setSortBy('createdAt'); setSortDirection('desc') }}>Clear filters</button>
     </div>}
     <FolderCreateDialog open={showFolder} onOpenChange={setShowFolder} />
-    <UploadFilesDialog open={showUpload} onOpenChange={setShowUpload} onUpload={upload} />
+      <UploadFilesDialog open={showUpload} onOpenChange={setShowUpload} onUpload={upload} availableBytes={storageSummary.data ? Math.max(0, storageSummary.data.storageLimitBytes - storageSummary.data.storageUsedBytes) : undefined} />
     {uploadProgress !== null && <div className="upload-progress"><div><Upload size={15} /><span>Uploading files</span><b>{uploadProgress}%</b></div><div className="progress-track"><i style={{ width: uploadProgress + '%' }} /></div></div>}
     {selected.length > 0 && <div className="bulk-bar">
       <b>{selected.length} selected</b>
@@ -564,6 +571,26 @@ function DocumentDetailsPage() {
   const folders = useQuery({ queryKey: ['folders'], queryFn: async () => (await api.get<Page<FolderRecord>>('/folders', { params: { page: 0, size: 100 } })).data })
   const categories = useQuery({ queryKey: ['categories'], queryFn: async () => (await api.get<{ id: string; name: string }[]>('/categories')).data })
   const document = documentQuery.data
+  const metadataForm = useForm<DocumentMetadataValues>({
+    resolver: zodResolver(documentMetadataSchema), mode: 'onChange', reValidateMode: 'onChange',
+    defaultValues: { name: '', description: '', category: 'General', folderId: '__unfiled__', tags: '' },
+  })
+  const versionForm = useForm<VersionUploadValues>({
+    resolver: zodResolver(versionUploadSchema), mode: 'onChange', reValidateMode: 'onChange',
+  })
+  const storageSummary = useWorkspaceSummary()
+  const remainingBytes = storageSummary.data ? Math.max(0, storageSummary.data.storageLimitBytes - storageSummary.data.storageUsedBytes) : undefined
+  const selectedVersionFile = versionForm.watch('file')
+  const versionExceedsAvailable = Boolean(selectedVersionFile && remainingBytes !== undefined && selectedVersionFile.size > remainingBytes)
+  const metadataSubmission = useRef(false)
+  const versionSubmission = useRef(false)
+  const initializedDocumentId = useRef('')
+  const resetMetadata = metadataForm.reset
+  useEffect(() => {
+    if (!document || initializedDocumentId.current === document.id) return
+    initializedDocumentId.current = document.id
+    resetMetadata({ name: document.name, description: document.description || '', category: document.category || 'General', folderId: document.folderId || '__unfiled__', tags: document.tags.join(', ') })
+  }, [document, resetMetadata])
   const previewEnabled = Boolean(document && (document.contentType === 'application/pdf' || document.contentType.startsWith('image/') || document.contentType === 'text/plain'))
   const preview = useQuery({ queryKey: ['document-preview', id], queryFn: async () => { const { data } = await api.get<Blob>(`/documents/${id}/content?disposition=inline`, { responseType: 'blob' }); return URL.createObjectURL(data) }, enabled: previewEnabled, staleTime: Infinity })
   useEffect(() => () => { if (preview.data) URL.revokeObjectURL(preview.data) }, [preview.data])
@@ -574,8 +601,39 @@ function DocumentDetailsPage() {
   const restoreVersion = useMutation({ mutationFn: (versionNumber: number) => api.post(`/documents/${id}/versions/${versionNumber}/restore`), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['versions', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('Version restored as the latest version') }, onError: (error) => feedback.error(error, 'This version could not be restored') })
   async function download() { try { const { data } = await api.get(`/documents/${id}/content`, { responseType: 'blob' }); const url = URL.createObjectURL(data); const anchor = globalThis.document.createElement('a'); anchor.href = url; anchor.download = document?.name || 'cloudvault-file'; anchor.click(); URL.revokeObjectURL(url) } catch (error) { feedback.error(error, 'Download failed') } }
   async function downloadVersion(version: VersionItem) { try { const { data } = await api.get(`/documents/${id}/versions/${version.versionNumber}/content`, { responseType: 'blob' }); const url = URL.createObjectURL(data); const anchor = globalThis.document.createElement('a'); anchor.href = url; anchor.download = version.name; anchor.click(); URL.revokeObjectURL(url) } catch (error) { feedback.error(error, 'This version could not be downloaded') } }
-  function saveMetadata(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const values = new FormData(event.currentTarget); const rawFolder = String(values.get('folderId') || ''); const selectedFolder = rawFolder === '__unfiled__' ? '' : rawFolder; const tags = String(values.get('tags') || '').split(',').map((tag) => tag.trim()).filter(Boolean); update.mutate({ name: values.get('name'), description: values.get('description'), category: values.get('category'), folderId: selectedFolder || null, clearFolder: !selectedFolder, tags }) }
-  function uploadVersion(files: FileList | null) { if (!files?.[0]) return; if (files[0].size > 25 * 1024 * 1024) { feedback.error('Files must be 25 MB or smaller'); if (fileInput.current) fileInput.current.value = ''; return } const form = new FormData(); form.append('file', files[0]); addVersion.mutate(form) }
+  async function saveMetadata(values: DocumentMetadataValues) {
+    if (metadataSubmission.current || !canEdit) return
+    metadataSubmission.current = true
+    const selectedFolder = values.folderId === '__unfiled__' ? '' : values.folderId
+    const tags = values.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+    try {
+      await update.mutateAsync({ name: values.name.trim(), description: values.description, category: values.category, folderId: selectedFolder || null, clearFolder: !selectedFolder, tags })
+      metadataForm.reset(values)
+    } catch (error) {
+      applyAllowlistedFieldErrors(error, {
+        name: { field: 'name', message: 'Enter a file name between 1 and 240 characters.' },
+        description: { field: 'description', message: 'Description must be 2,000 characters or fewer.' },
+        category: { field: 'category', message: 'Choose a valid category.' },
+        folderId: { field: 'folderId', message: 'Choose a valid folder.' },
+        tags: { field: 'tags', message: 'Use no more than 20 tags, each 50 characters or fewer.' },
+      }, metadataForm.setError)
+    } finally { metadataSubmission.current = false }
+  }
+  async function uploadVersion(values: VersionUploadValues) {
+    if (versionSubmission.current) return
+    versionSubmission.current = true
+    const body = new FormData()
+    body.append('file', values.file)
+    try {
+      await addVersion.mutateAsync(body)
+      versionForm.reset()
+    } catch (error) {
+      applyAllowlistedFieldErrors(error, { file: { field: 'file', message: 'Choose a supported file within the 25 MB limit.' } }, versionForm.setError)
+    } finally {
+      versionSubmission.current = false
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
   async function confirmLifecycleAction(action: 'archive' | 'restore' | 'trash' | 'restore-trash') {
     if (!document || lifecycle.isPending) return
     const subject = `“${document.name}”`
@@ -637,7 +695,31 @@ function DocumentDetailsPage() {
   const Icon = document.contentType.startsWith('image/') ? FileImage : document.contentType === 'application/pdf' ? FileCheck2 : FileText
   return <div className="page-enter"><div className="page-heading"><div><button className="back-link" onClick={() => navigate(-1)}><ChevronLeft size={15} /> Documents</button><span className="eyebrow">Document details</span><h1>{document.name}</h1><p>{document.description || `${document.category || 'General'} · ${formatBytes(document.size)} · version ${document.version ?? 1}`}</p></div><div className="detail-actions"><button className="button secondary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download</button>{canEdit && document.status === 'ACTIVE' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('archive')}><Archive size={15} /> Archive</button>}{canEdit && document.status === 'ARCHIVED' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('restore')}><FileArchive size={15} /> Restore</button>}{canEdit && document.status !== 'TRASHED' && <button className="button danger-button" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('trash')}><Trash2 size={15} /> Move to trash</button>}{document.status === 'TRASHED' && <button className="button secondary" onClick={() => void confirmLifecycleAction('restore-trash')}><Check size={15} /> Restore</button>}{document.status === 'TRASHED' && user?.role === 'ADMIN' && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} /> Delete permanently</button>}</div></div>
     <div className="document-detail-layout"><section className="panel document-preview-panel"><div className="detail-panel-heading"><span className={`file-type-icon ${document.contentType.startsWith('image/') ? 'image' : document.contentType === 'application/pdf' ? 'pdf' : ''}`}><Icon size={18} /></span><div><b>Preview</b><small>{document.contentType}</small></div><StatusBadge status={document.status} /></div>{isPreviewable ? preview.isLoading ? <div className="preview-loading"><LoadingState label="Preparing secure preview" size={22} /></div> : preview.isError ? <div className="table-state">This file’s preview could not be loaded. <button className="text-link" onClick={() => void preview.refetch()}>Try again</button></div> : document.contentType.startsWith('image/') ? <img className="image-preview" src={preview.data} alt={document.name} /> : <iframe className="file-preview" src={preview.data} title={`Preview of ${document.name}`} sandbox="" referrerPolicy="no-referrer" /> : <div className="unsupported-preview"><FileText size={28} /><b>Preview is unavailable for this file type</b><span>Download the original file to open it.</span><button className="button primary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download file</button></div>}</section>
-      <aside className="detail-side"><form className="panel detail-form" onSubmit={(event) => saveMetadata(event)}><div><h2>File information</h2><p>Update metadata and organization.</p></div><label>File name<input name="name" key={`${document.id}-name-${document.name}`} defaultValue={document.name} minLength={1} maxLength={240} required disabled={!canEdit} /></label><label>Description<textarea name="description" key={`${document.id}-description-${document.description}`} defaultValue={document.description || ''} maxLength={2000} rows={3} disabled={!canEdit} /></label><label>Category<Select name="category" defaultValue={document.category || 'General'} aria-label="Category" disabled={!canEdit} options={(categories.data ?? []).map((value) => ({ value: value.name, label: value.name }))} /></label><label>Folder<Select name="folderId" defaultValue={document.folderId || '__unfiled__'} aria-label="Folder" disabled={!canEdit} options={[{ value: '__unfiled__', label: 'Unfiled' }, ...(folders.data?.items ?? []).map((folder) => ({ value: folder.id, label: folder.name }))]} /></label><label>Tags<input name="tags" key={`${document.id}-tags-${document.tags.join(',')}`} defaultValue={document.tags.join(', ')} placeholder="Comma-separated tags" disabled={!canEdit} /></label>{canEdit && <button className="button primary" disabled={update.isPending}><Check size={15} /> Save details</button>}{user?.role === 'ADMIN' || user?.role === 'MANAGER' ? <button type="button" className="button secondary" disabled={hold.isPending} onClick={() => void confirmLegalHoldChange()}><ShieldCheck size={15} /> {document.legalHold ? 'Release legal hold' : 'Apply legal hold'}</button> : null}</form><section className="panel version-panel"><div><h2>Version history</h2><p>Previous file versions stay available for audit and recovery.</p></div>{canEdit && document.status !== 'TRASHED' && <label className="button secondary version-upload"><Upload size={14} />{addVersion.isPending ? 'Uploading…' : 'Upload new version'}<input ref={fileInput} type="file" hidden onChange={(event) => uploadVersion(event.target.files)} disabled={addVersion.isPending} /></label>}{versionQuery.isError ? <p className="table-state">Version history could not be loaded.</p> : <ol className="version-list">{versionQuery.data?.map((version) => <li key={version.id}><span className="version-number">v{version.versionNumber}</span><span><b>{version.name}</b><small>{version.createdBy} · {new Date(version.createdAt).toLocaleString()}</small></span><span>{formatBytes(version.size)}</span><button className="icon-button bordered" aria-label={`Download version ${version.versionNumber}`} onClick={() => void downloadVersion(version)}><ArrowDownToLine size={14} /></button>{canEdit && document.status !== 'TRASHED' && version.versionNumber !== document.version && <button className="button small" disabled={restoreVersion.isPending} onClick={() => void confirmVersionRestore(version)}>Restore</button>}</li>)}{!versionQuery.isLoading && !versionQuery.data?.length && <li>No prior versions.</li>}</ol>}</section></aside></div>
+      <aside className="detail-side">
+        <FormProvider {...metadataForm}><form className="panel detail-form" noValidate onSubmit={metadataForm.handleSubmit(saveMetadata)}>
+          <div><h2>File information</h2><p>Update metadata and organization.</p></div>
+          <FormField name="name" label="File name">{({ id: fieldId, invalid, describedBy }) => <Input id={fieldId} {...metadataForm.register('name')} maxLength={240} required disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} />}</FormField>
+          <FormField name="description" label="Description">{({ id: fieldId, invalid, describedBy }) => <textarea id={fieldId} {...metadataForm.register('description')} maxLength={2000} rows={3} disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} />}</FormField>
+          <FormField name="category" label="Category">{({ id: fieldId, invalid, describedBy }) => <Controller control={metadataForm.control} name="category" render={({ field }) => <Select id={fieldId} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} disabled={!canEdit} required aria-invalid={invalid || undefined} aria-describedby={describedBy} options={[...(document.category && !categories.data?.some((value) => value.name === document.category) ? [{ value: document.category, label: document.category }] : []), ...(categories.data ?? []).map((value) => ({ value: value.name, label: value.name }))]} />} />}</FormField>
+          <FormField name="folderId" label="Folder">{({ id: fieldId, invalid, describedBy }) => <Controller control={metadataForm.control} name="folderId" render={({ field }) => <Select id={fieldId} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} options={[{ value: '__unfiled__', label: 'Unfiled' }, ...(folders.data?.items ?? []).map((folder) => ({ value: folder.id, label: folder.name }))]} />} />}</FormField>
+          <FormField name="tags" label="Tags" description="Separate tags with commas. Up to 20 tags, 50 characters each.">{({ id: fieldId, invalid, describedBy }) => <Input id={fieldId} {...metadataForm.register('tags')} placeholder="Comma-separated tags" disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} />}</FormField>
+          {canEdit && <Button type="submit" disabled={!metadataForm.formState.isValid || !metadataForm.formState.isDirty || update.isPending || metadataForm.formState.isSubmitting} loading={update.isPending || metadataForm.formState.isSubmitting} loadingLabel="Saving details">Save details</Button>}
+          {user?.role === 'ADMIN' || user?.role === 'MANAGER' ? <button type="button" className="button secondary" disabled={hold.isPending} onClick={() => void confirmLegalHoldChange()}><ShieldCheck size={15} /> {document.legalHold ? 'Release legal hold' : 'Apply legal hold'}</button> : null}
+        </form></FormProvider>
+        <section className="panel version-panel">
+          <div><h2>Version history</h2><p>Previous file versions stay available for audit and recovery.</p></div>
+          {canEdit && document.status !== 'TRASHED' && <FormProvider {...versionForm}><form className="version-upload-form" noValidate onSubmit={versionForm.handleSubmit(uploadVersion)}>
+            <FormField name="file" label="New version file" description="PDF, PNG, JPG, GIF, WebP, TXT, MD, CSV, LOG, DOCX, XLSX or PPTX · up to 25 MB.">{({ id: fieldId, invalid, describedBy }) => <Controller control={versionForm.control} name="file" render={({ field }) => <div className="version-upload-controls">
+              <input ref={(element) => { field.ref(element); fileInput.current = element }} id={fieldId} className="sr-only" type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.log,.docx,.xlsx,.pptx" required disabled={addVersion.isPending} aria-invalid={invalid || undefined} aria-describedby={describedBy} onBlur={field.onBlur} onChange={(event) => { const file = event.target.files?.[0]; if (file) { versionForm.clearErrors('file'); field.onChange(file) } event.target.value = '' }} />
+              <Button type="button" variant="secondary" disabled={addVersion.isPending} onClick={() => fileInput.current?.click()}>Choose file</Button>
+              <span className="version-selected-file">{field.value?.name ?? 'No file selected'}</span>
+            </div>} />}</FormField>
+            {versionExceedsAvailable && <p className="cv-form-advisory" role="status">This file exceeds the last reported available storage. You can still try; the server will check the current quota.</p>}
+            <Button type="submit" disabled={!versionForm.formState.isValid || addVersion.isPending || versionForm.formState.isSubmitting} loading={addVersion.isPending || versionForm.formState.isSubmitting} loadingLabel="Uploading version">Upload new version</Button>
+          </form></FormProvider>}
+          {versionQuery.isError ? <p className="table-state">Version history could not be loaded.</p> : <ol className="version-list">{versionQuery.data?.map((version) => <li key={version.id}><span className="version-number">v{version.versionNumber}</span><span><b>{version.name}</b><small>{version.createdBy} · {new Date(version.createdAt).toLocaleString()}</small></span><span>{formatBytes(version.size)}</span><button className="icon-button bordered" aria-label={`Download version ${version.versionNumber}`} onClick={() => void downloadVersion(version)}><ArrowDownToLine size={14} /></button>{canEdit && document.status !== 'TRASHED' && version.versionNumber !== document.version && <button className="button small" disabled={restoreVersion.isPending} onClick={() => void confirmVersionRestore(version)}>Restore</button>}</li>)}{!versionQuery.isLoading && !versionQuery.data?.length && <li>No prior versions.</li>}</ol>}
+        </section>
+      </aside></div>
   </div>
 }
 
@@ -664,21 +746,41 @@ function FolderCard({ folder, onChanged }: { folder: FolderRecord; onChanged: ()
   const confirm = useConfirmation()
   const user = useAuth((state) => state.user)
   const [editing, setEditing] = useState(false)
-  const [name, setName] = useState(folder.name)
   const [busy, setBusy] = useState(false)
+  const renaming = useRef(false)
+  const form = useForm<RenameFolderValues>({
+    resolver: zodResolver(renameFolderSchema),
+    mode: 'onChange',
+    reValidateMode: 'onChange',
+    defaultValues: { name: folder.name },
+  })
+  const resetRename = form.reset
+  useEffect(() => {
+    if (!editing) resetRename({ name: folder.name })
+  }, [editing, folder.name, resetRename])
   const canDelete = user?.role === 'ADMIN' || user?.role === 'MANAGER'
 
-  async function rename(event: FormEvent) {
-    event.preventDefault()
-    if (!name.trim() || name.trim() === folder.name) { setEditing(false); return }
+  async function rename(values: RenameFolderValues) {
+    if (renaming.current || busy) return
+    if (values.name.trim() === folder.name) { setEditing(false); return }
+    renaming.current = true
     setBusy(true)
     try {
-      await api.patch('/folders/' + folder.id, { name: name.trim() })
+      await api.patch('/folders/' + folder.id, { name: values.name })
       setEditing(false)
       onChanged()
+      form.reset(values)
       feedback.success('Folder renamed')
-    } catch (error) { feedback.error(error, 'Folder could not be renamed') }
-    finally { setBusy(false) }
+    } catch (error) {
+      applyAllowlistedFieldErrors(error, {
+        name: {
+          field: 'name',
+          message: 'Enter a folder name between 1 and 140 characters.',
+          alternateMessages: { 'A folder with that name already exists here.': 'A folder with this name already exists in that location.' },
+        },
+      }, form.setError)
+      feedback.error(error, 'Folder could not be renamed')
+    } finally { renaming.current = false; setBusy(false) }
   }
 
   async function remove() {
@@ -703,14 +805,14 @@ function FolderCard({ folder, onChanged }: { folder: FolderRecord; onChanged: ()
     })
   }
 
-  const actions: DropdownMenuItem[] = [{ label: 'Rename', icon: <FileText size={14} />, onSelect: () => { setName(folder.name); setEditing(true) } }]
+  const actions: DropdownMenuItem[] = [{ label: 'Rename', icon: <FileText size={14} />, onSelect: () => { form.reset({ name: folder.name }); setEditing(true) } }]
   if (canDelete) actions.push({ label: 'Delete folder', icon: <Trash2 size={14} />, onSelect: () => void remove(), destructive: true })
 
   return <article className="folder-card">
     <Link to={'/documents?folderId=' + folder.id} className="folder-card-open"><span className="folder-card-icon"><Folder size={20} /></span><span className="folder-name">{folder.name}</span><span className="folder-count">{folder.documentCount} files</span></Link>
     <DropdownMenu label={'Actions for ' + folder.name} trigger={<IconButton label={'Folder actions for ' + folder.name} className="folder-more-button" disabled={busy}><MoreHorizontal size={17} /></IconButton>} items={actions} />
-    <Dialog open={editing} onOpenChange={setEditing} title="Rename folder" description="Choose a clear name for this folder." size="sm">
-      <form className="cv-dialog-form" onSubmit={(event) => void rename(event)}><label className="cv-field"><span>Folder name</span><Input aria-label="Folder name" value={name} onChange={(event) => setName(event.target.value)} maxLength={140} required autoFocus /></label><footer className="cv-dialog__footer"><Button type="button" variant="secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button><Button type="submit" loading={busy} loadingLabel="Saving changes">Save changes</Button></footer></form>
+    <Dialog open={editing} onOpenChange={(nextOpen) => { if (!busy) setEditing(nextOpen) }} preventClose={busy} title="Rename folder" description="Choose a clear name for this folder." size="sm">
+      <FormProvider {...form}><form className="cv-dialog-form" noValidate onSubmit={form.handleSubmit(rename)}><FormField name="name" label="Folder name">{({ id, invalid, describedBy }) => <Input id={id} {...form.register('name')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoFocus required maxLength={140} />}</FormField><footer className="cv-dialog__footer"><Button type="button" variant="secondary" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button><Button type="submit" loading={busy || form.formState.isSubmitting} loadingLabel="Saving changes" disabled={!form.formState.isValid || !form.formState.isDirty || busy}>Save changes</Button></footer></form></FormProvider>
     </Dialog>
   </article>
 }
@@ -735,11 +837,34 @@ function RetentionPage() {
   const policies = useQuery({ queryKey: ['retention'], queryFn: async () => (await api.get<Page<{ id: string; category: string; retentionDays: number; enabled: boolean; updatedAt: string }>>('/retention', { params: { page: 0, size: 100 } })).data })
   const categories = useQuery({ queryKey: ['categories'], queryFn: async () => (await api.get<{ id: string; name: string }[]>('/categories')).data })
   const save = useMutation({ mutationFn: ({ category, retentionDays, enabled }: { category: string; retentionDays: number; enabled: boolean }) => api.put(`/retention/${encodeURIComponent(category)}`, { retentionDays, enabled }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['retention'] }); feedback.success('Retention policy saved') }, onError: (error) => feedback.error(error, 'Retention policy could not be saved') })
-  return <div className="page-enter retention-page"><div className="page-heading"><div><span className="eyebrow">Document lifecycle</span><h1>Retention policies</h1><p>Automatically archive active files after their category’s retention period.</p></div></div>{policies.isError || categories.isError ? <div className="error-panel"><ShieldCheck size={20} /><div><b>Retention settings unavailable</b><span>Check your administrator access and API connection.</span></div></div> : <div className="retention-grid">{categories.isLoading || policies.isLoading ? <LoadingState className="loading-state-grid" label="Loading retention policies" /> : (categories.data ?? []).map((category) => { const existing = policies.data?.items.find((policy) => policy.category === category.name); return <RetentionEditor key={`${category.id}-${existing?.updatedAt || 'new'}`} category={category.name} existing={existing} busy={save.isPending} onSave={(value) => save.mutate({ category: category.name, ...value })} /> })}</div>}</div>
+  return <div className="page-enter retention-page"><div className="page-heading"><div><span className="eyebrow">Document lifecycle</span><h1>Retention policies</h1><p>Automatically archive active files after their category’s retention period.</p></div></div>{policies.isError || categories.isError ? <div className="error-panel"><ShieldCheck size={20} /><div><b>Retention settings unavailable</b><span>Check your administrator access and API connection.</span></div></div> : <div className="retention-grid">{categories.isLoading || policies.isLoading ? <LoadingState className="loading-state-grid" label="Loading retention policies" /> : (categories.data ?? []).map((category) => { const existing = policies.data?.items.find((policy) => policy.category === category.name); return <RetentionEditor key={`${category.id}-${existing?.updatedAt || 'new'}`} category={category.name} existing={existing} busy={save.isPending} onSave={async (value) => { await save.mutateAsync({ category: category.name, ...value }) }} /> })}</div>}</div>
 }
 
-function RetentionEditor({ category, existing, busy, onSave }: { category: string; existing?: { retentionDays: number; enabled: boolean }; busy: boolean; onSave: (value: { retentionDays: number; enabled: boolean }) => void }) {
-  return <form className="panel retention-card" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); onSave({ retentionDays: Number(data.get('days')), enabled: data.get('enabled') === 'on' }) }}><div className="retention-card-header"><div className="retention-icon"><Clock3 size={18} /></div><div className="retention-title"><h2>{category}</h2></div></div><label className="retention-field">Archive after<span className="retention-input-row"><input className="retention-days-input" name="days" type="number" min={1} max={36500} defaultValue={existing?.retentionDays ?? 365} required /><small>days</small></span></label><label className="switch-label"><input name="enabled" type="checkbox" defaultChecked={existing?.enabled ?? false} /><span>Enable automatic archiving</span></label><div className="retention-card-footer"><button className="button secondary retention-save-button" disabled={busy}><Check size={14} /> Save policy</button></div></form>
+function RetentionEditor({ category, existing, busy, onSave }: { category: string; existing?: { retentionDays: number; enabled: boolean }; busy: boolean; onSave: (value: { retentionDays: number; enabled: boolean }) => Promise<void> }) {
+  const form = useForm<RetentionValues>({
+    resolver: zodResolver(retentionSchema), mode: 'onChange', reValidateMode: 'onChange',
+    defaultValues: { days: existing?.retentionDays ?? 365, enabled: existing?.enabled ?? false },
+  })
+  const saving = useRef(false)
+  async function submit(values: RetentionValues) {
+    if (saving.current || busy) return
+    saving.current = true
+    try {
+      await onSave({ retentionDays: values.days, enabled: values.enabled })
+      form.reset(values)
+    } catch (error) {
+      applyAllowlistedFieldErrors(error, {
+        retentionDays: { field: 'days', message: 'Retention must be between 1 and 36,500 days.' },
+        enabled: { field: 'enabled', message: 'Choose whether automatic archiving is enabled.' },
+      }, form.setError)
+    } finally { saving.current = false }
+  }
+  return <FormProvider {...form}><form className="panel retention-card" noValidate onSubmit={form.handleSubmit(submit)}>
+    <div className="retention-card-header"><div className="retention-icon"><Clock3 size={18} /></div><div className="retention-title"><h2>{category}</h2></div></div>
+    <FormField name="days" label="Archive after">{({ id, invalid, describedBy }) => <span className="retention-input-row"><Input id={id} {...form.register('days', { valueAsNumber: true })} className="retention-days-input" type="number" min={1} max={36500} required aria-invalid={invalid || undefined} aria-describedby={describedBy} /><span>days</span></span>}</FormField>
+    <label className="switch-label"><input {...form.register('enabled')} type="checkbox" /><span>Enable automatic archiving</span></label>
+    <div className="retention-card-footer"><Button type="submit" variant="secondary" className="retention-save-button" disabled={busy || !form.formState.isValid || !form.formState.isDirty || form.formState.isSubmitting} loading={busy || form.formState.isSubmitting} loadingLabel="Saving policy"><Check size={14} /> Save policy</Button></div>
+  </form></FormProvider>
 }
 
 function ActivityPage() {

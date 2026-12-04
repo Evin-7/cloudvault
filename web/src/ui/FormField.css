@@ -1,0 +1,46 @@
+.cv-form-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  color: var(--ink);
+  font-size: var(--text-sm-plus);
+  font-weight: 550;
+}
+
+.cv-form-field__label {
+  color: inherit;
+  line-height: 1.35;
+}
+
+.cv-form-field__description {
+  color: var(--muted-strong);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.cv-form-field__error {
+  color: var(--danger);
+  font-size: var(--text-xs);
+  font-weight: 450;
+  line-height: 1.4;
+}
+
+.cv-form-advisory {
+  margin: 0;
+  color: var(--muted-strong);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.cv-form-field input[aria-invalid='true'],
+.cv-form-field textarea[aria-invalid='true'],
+.cv-form-field [aria-invalid='true'].cv-select-trigger {
+  border-color: var(--danger);
+}
+
+.cv-form-field input[aria-invalid='true']:focus,
+.cv-form-field textarea[aria-invalid='true']:focus,
+.cv-form-field [aria-invalid='true'].cv-select-trigger:focus-visible {
+  outline-color: color-mix(in srgb, var(--danger) 20%, transparent);
+}

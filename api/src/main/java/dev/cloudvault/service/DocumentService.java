@@ -21,6 +21,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.core.Response;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -31,7 +33,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class DocumentService {
@@ -114,7 +115,7 @@ public class DocumentService {
         if (request.description() != null) document.description = cleanDescription(request.description());
         if (request.category() != null) document.category = categoryFor(organizationId, request.category());
         if (request.folderId() != null) document.folder = folderFor(organizationId, request.folderId());
-        else if (request.clearFolder()) document.folder = null;
+        else if (Boolean.TRUE.equals(request.clearFolder())) document.folder = null;
         if (request.tags() != null) document.tags = normalizeTags(request.tags());
         document.updatedAt = Instant.now();
         audit.record(document.organization, actor, actor.fullName, "DOCUMENT_UPDATED", "DOCUMENT", document.id, document.name, "SUCCESS");
@@ -281,7 +282,7 @@ public class DocumentService {
     private FolderEntity folderFor(UUID organizationId, UUID folderId) {
         if (folderId == null) return null;
         FolderEntity folder = FolderEntity.find("id = ?1 and organization.id = ?2", folderId, organizationId).firstResult();
-        if (folder == null) throw new ApiException(Response.Status.NOT_FOUND, "Folder not found");
+        if (folder == null) throw new ApiException(Response.Status.NOT_FOUND, "Folder not found", Map.of("folderId", "Choose a folder in this workspace."));
         return folder;
     }
 
@@ -297,7 +298,7 @@ public class DocumentService {
     private static String categoryFor(UUID organizationId, String value) {
         String category = value == null || value.isBlank() ? "General" : value.trim();
         if (category.length() > 80 || Category.find("organization.id = ?1 and name = ?2", organizationId, category).firstResult() == null) {
-            throw new ApiException(Response.Status.BAD_REQUEST, "Choose a category in this workspace");
+            throw new ApiException(Response.Status.BAD_REQUEST, "Choose a category in this workspace", Map.of("category", "Choose a category in this workspace."));
         }
         return category;
     }
@@ -309,17 +310,28 @@ public class DocumentService {
 
     private static String cleanDescription(String value) {
         if (value == null) return null;
-        String clean = value.strip(); return clean.length() > 2000 ? clean.substring(0, 2000) : clean;
+        String clean = value.strip();
+        if (clean.length() > 2000) throw new ApiException(Response.Status.BAD_REQUEST, "Description must be 2,000 characters or fewer.", Map.of("description", "Use 2,000 characters or fewer."));
+        return clean;
     }
     private static String sanitizeDocumentName(String value) {
-        if (value == null || value.isBlank()) throw new ApiException(Response.Status.BAD_REQUEST, "Document name is required");
+        if (value == null || value.isBlank()) throw new ApiException(Response.Status.BAD_REQUEST, "Document name is required", Map.of("name", "Enter a document name."));
         String clean = value.replaceAll("[\\p{Cntrl}/\\\\]", "").strip();
-        if (clean.isBlank() || clean.equals(".") || clean.equals("..")) throw new ApiException(Response.Status.BAD_REQUEST, "Document name is invalid");
-        return clean.substring(0, Math.min(clean.length(), 240));
+        if (clean.isBlank() || clean.equals(".") || clean.equals("..")) throw new ApiException(Response.Status.BAD_REQUEST, "Document name is invalid", Map.of("name", "Enter a valid document name."));
+        if (clean.length() > 240) throw new ApiException(Response.Status.BAD_REQUEST, "Document names must be 240 characters or fewer.", Map.of("name", "Use 240 characters or fewer."));
+        return clean;
     }
     private static Set<String> normalizeTags(List<String> values) {
         if (values == null) return new java.util.LinkedHashSet<>();
-        return values.stream().filter(value -> value != null && !value.isBlank()).map(value -> value.strip().toLowerCase(java.util.Locale.ROOT)).map(value -> value.substring(0, Math.min(50, value.length()))).limit(20).collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+        if (values.size() > 20) throw new ApiException(Response.Status.BAD_REQUEST, "A document can have no more than 20 tags.", Map.of("tags", "Use 20 tags or fewer."));
+        java.util.LinkedHashSet<String> tags = new java.util.LinkedHashSet<>();
+        for (String value : values) {
+            if (value == null || value.isBlank()) throw new ApiException(Response.Status.BAD_REQUEST, "Tags cannot be blank.", Map.of("tags", "Remove blank tags."));
+            String tag = value.strip().toLowerCase(java.util.Locale.ROOT);
+            if (tag.length() > 50) throw new ApiException(Response.Status.BAD_REQUEST, "Tags must be 50 characters or fewer.", Map.of("tags", "Use 50 characters or fewer per tag."));
+            tags.add(tag);
+        }
+        return tags;
     }
     private static jakarta.persistence.Query apply(jakarta.persistence.Query query, Map<String, Object> parameters) { parameters.forEach(query::setParameter); return query; }
     private static void notify(UserAccount user, String title, String body, String type) {
@@ -327,6 +339,12 @@ public class DocumentService {
         notification.title = title; notification.body = body; notification.type = type; notification.persist();
     }
 
-    public record UpdateDocument(String name, String description, String category, UUID folderId, List<String> tags, boolean clearFolder) {}
+    public record UpdateDocument(
+            @Size(max = 240) String name,
+            @Size(max = 2000) String description,
+            @Size(max = 80) String category,
+            UUID folderId,
+            @Size(max = 20) List<@NotBlank @Size(max = 50) String> tags,
+            Boolean clearFolder) {}
     public record VersionContent(String objectKey, String name, String contentType) {}
 }

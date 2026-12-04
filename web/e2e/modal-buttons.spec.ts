@@ -105,8 +105,15 @@ test('modal action buttons are text-only, compact and consistent at desktop, tab
       await page.evaluate((nextTheme) => { document.documentElement.dataset.theme = nextTheme }, theme)
       await page.getByRole('button', { name: 'New folder' }).click()
       await expectFooterLayout(page, 'Create folder')
+      const createDialog = page.getByRole('dialog', { name: 'Create folder' })
+      const folderName = createDialog.getByLabel('New folder name')
+      const createButton = createDialog.getByRole('button', { name: 'Create folder' })
+      await expect(folderName).toBeVisible()
+      await expect(createButton).toBeDisabled()
+      await folderName.fill('Quarterly reports')
+      await expect(createButton).toBeEnabled()
       if (theme === 'light' && width === 360) await page.screenshot({ path: 'test-results/modal-create-folder-mobile.png' })
-      await page.getByRole('dialog', { name: 'Create folder' }).getByRole('button', { name: 'Cancel' }).click()
+      await createDialog.getByRole('button', { name: 'Cancel' }).click()
     }
   }
 

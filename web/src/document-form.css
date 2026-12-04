@@ -1,0 +1,43 @@
+.detail-form > .cv-form-field {
+  min-width: 0;
+}
+
+.detail-form > .ui-button {
+  justify-self: end;
+}
+
+.version-upload-form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  min-width: 0;
+}
+
+.version-upload-form > .ui-button {
+  justify-self: start;
+}
+
+.version-upload-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.version-selected-file {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-strong);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.retention-card > .cv-form-field {
+  min-width: 0;
+}
+
+.retention-card .retention-input-row > .cv-input {
+  flex: 1 1 0;
+  width: 100%;
+}

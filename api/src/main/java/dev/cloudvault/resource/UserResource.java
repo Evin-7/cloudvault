@@ -46,7 +46,8 @@ public class UserResource {
     @PATCH @Path("/{id}/role") @Consumes(MediaType.APPLICATION_JSON) @RolesAllowed({"ADMIN", "MANAGER"})
     public UserView setRole(@PathParam("id") UUID id, @Valid RoleRequest request) {
         try { return users.setRole(actor.organizationId(), actor.user(), id, Role.valueOf(request.role().strip().toUpperCase(java.util.Locale.ROOT))); }
-        catch (IllegalArgumentException error) { throw new dev.cloudvault.exception.ApiException(Response.Status.BAD_REQUEST, "Choose a valid workspace role"); }
+        catch (IllegalArgumentException error) { throw new dev.cloudvault.exception.ApiException(Response.Status.BAD_REQUEST,
+                "Choose a valid workspace role.", java.util.Map.of("role", "Choose a valid workspace role.")); }
     }
     @POST @Path("/{id}/activate") @RolesAllowed({"ADMIN", "MANAGER"})
     public UserView activate(@PathParam("id") UUID id) { return users.setActive(actor.organizationId(), actor.user(), id, true); }

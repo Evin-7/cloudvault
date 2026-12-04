@@ -1,6 +1,7 @@
 import * as SelectPrimitive from '@radix-ui/react-select'
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import { clsx } from 'clsx'
+import type { FocusEventHandler } from 'react'
 import './Select.css'
 
 export type SelectOption = {
@@ -21,7 +22,9 @@ export type SelectProps = {
   id?: string
   'aria-label'?: string
   'aria-labelledby'?: string
+  'aria-describedby'?: string
   'aria-invalid'?: boolean
+  onBlur?: FocusEventHandler<HTMLButtonElement>
   className?: string
   contentClassName?: string
 }

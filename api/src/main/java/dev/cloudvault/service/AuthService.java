@@ -13,6 +13,7 @@ import dev.cloudvault.entity.RefreshToken;
 import dev.cloudvault.entity.Role;
 import dev.cloudvault.entity.UserAccount;
 import dev.cloudvault.exception.ApiException;
+import dev.cloudvault.validation.PasswordPolicy;
 import io.quarkus.elytron.security.common.BcryptUtil;
 import io.smallrye.jwt.build.Jwt;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -40,8 +41,10 @@ public class AuthService {
 
     @Transactional
     public AuthIssue register(RegisterRequest request) {
+        requireNewPassword(request.password(), "password");
         String email = normalizeEmail(request.email());
-        if (UserAccount.find("lower(email) = ?1", email).firstResult() != null) throw new ApiException(Response.Status.CONFLICT, "An account with this email already exists");
+        if (UserAccount.find("lower(email) = ?1", email).firstResult() != null) throw new ApiException(Response.Status.CONFLICT,
+                "An account with this email already exists.", java.util.Map.of("email", "An account with this email already exists."));
         Organization organization = new Organization();
         organization.id = UUID.randomUUID(); organization.name = request.organizationName().trim(); organization.persist();
         UserAccount user = new UserAccount(); user.id = UUID.randomUUID(); user.organization = organization;
@@ -103,8 +106,9 @@ public class AuthService {
 
     @Transactional
     public void changePassword(UserAccount user, ChangePasswordRequest request) {
-        if (!BcryptUtil.matches(request.currentPassword(), user.passwordHash)) throw new ApiException(Response.Status.BAD_REQUEST, "Current password is incorrect");
-        if (request.currentPassword().equals(request.newPassword())) throw new ApiException(Response.Status.BAD_REQUEST, "Choose a password different from the current one");
+        requireNewPassword(request.newPassword(), "newPassword");
+        if (!BcryptUtil.matches(request.currentPassword(), user.passwordHash)) throw new ApiException(Response.Status.BAD_REQUEST, "Current password is incorrect", java.util.Map.of("currentPassword", "Current password is incorrect."));
+        if (request.currentPassword().equals(request.newPassword())) throw new ApiException(Response.Status.BAD_REQUEST, "Choose a password different from the current one", java.util.Map.of("newPassword", "Choose a password different from your current one."));
         user.passwordHash = BcryptUtil.bcryptHash(request.newPassword()); user.updatedAt = Instant.now();
         RefreshToken.update("revokedAt = ?1 where user.id = ?2 and revokedAt is null", Instant.now(), user.id);
         audit.record(user.organization, user, user.fullName, "PASSWORD_CHANGED", "USER", user.id, user.email, "SUCCESS");
@@ -130,6 +134,11 @@ public class AuthService {
     }
 
     public static String normalizeEmail(String value) { return value.trim().toLowerCase(java.util.Locale.ROOT); }
+    private static void requireNewPassword(String value, String field) {
+        if (!PasswordPolicy.accepts(value)) throw new ApiException(Response.Status.BAD_REQUEST,
+                "Password must contain at least 12 characters and use no more than 72 UTF-8 bytes.",
+                java.util.Map.of(field, "Use at least 12 characters and no more than 72 UTF-8 bytes."));
+    }
     private static String newRefreshToken() { byte[] bytes = new byte[48]; RANDOM.nextBytes(bytes); return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
     private static String digest(String token) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))); }

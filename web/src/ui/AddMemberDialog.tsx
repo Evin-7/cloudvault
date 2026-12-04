@@ -1,9 +1,14 @@
-import { useState, type FormEvent } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useEffect, useRef } from 'react'
+import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
+import { FormField } from './FormField'
+import { applyAllowlistedFieldErrors } from './fieldErrors'
 import { Input } from './Input'
 import { PasswordInput } from './PasswordInput'
 import { Select } from './Select'
+import { createAddMemberSchema, type AddMemberValues } from './formSchemas'
 
 const memberRoles = [
   { value: 'EMPLOYEE', label: 'Employee' },
@@ -27,37 +32,52 @@ export function AddMemberDialog({
   pending: boolean
   onSubmit: (member: NewMember) => Promise<void>
 }) {
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
-  const [temporaryPassword, setTemporaryPassword] = useState('')
-  const [role, setRole] = useState('EMPLOYEE')
+  const submitting = useRef(false)
+  const form = useForm<AddMemberValues>({
+    resolver: zodResolver(createAddMemberSchema(isAdmin)),
+    mode: 'onChange',
+    reValidateMode: 'onChange',
+    defaultValues: { name: '', email: '', temporaryPassword: '', role: 'EMPLOYEE' },
+  })
+  const { reset } = form
+  useEffect(() => {
+    if (!open && !pending) reset({ name: '', email: '', temporaryPassword: '', role: 'EMPLOYEE' })
+  }, [reset, open, pending])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (pending) return
-    const form = event.currentTarget
-    if (!form.checkValidity()) return
+  async function submit(values: AddMemberValues) {
+    if (pending || submitting.current) return
+    submitting.current = true
     try {
-      await onSubmit({ name: name.trim(), email: email.trim(), temporaryPassword, role })
-      setName('')
-      setEmail('')
-      setTemporaryPassword('')
-      setRole('EMPLOYEE')
-    } catch {
+      await onSubmit(values)
+      form.reset({ name: '', email: '', temporaryPassword: '', role: 'EMPLOYEE' })
+    } catch (error) {
+      applyAllowlistedFieldErrors(error, {
+        name: { field: 'name', message: 'Enter a name between 2 and 120 characters.' },
+        email: {
+          field: 'email',
+          message: 'Enter a valid work email address.',
+          alternateMessages: { 'An account with this email already exists.': 'A member with this email already exists.' },
+        },
+        temporaryPassword: { field: 'temporaryPassword', message: 'Use a password that meets the length requirements.' },
+        role: { field: 'role', message: 'Choose a valid workspace role.' },
+      }, form.setError)
       // Keep the form open and its values intact; the mutation reports through the global snackbar.
+    } finally {
+      submitting.current = false
     }
   }
 
-  return <Dialog open={open} onOpenChange={onOpenChange} preventClose={pending} title="Add member" description="Create an account for a workspace member." size="md" className="cv-member-dialog">
-    <form className="cv-dialog-form" onSubmit={(event) => void submit(event)}>
-      <label className="cv-field"><span>Full name</span><Input name="name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={160} required autoFocus /></label>
-      <label className="cv-field"><span>Work email</span><Input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-      <label className="cv-field"><span>Temporary password</span><PasswordInput name="temporaryPassword" autoComplete="new-password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} minLength={12} required /><small>Use at least 12 characters, then share it securely.</small></label>
-      <label className="cv-field"><span>Role</span><Select name="role" value={role} onValueChange={setRole} options={memberRoles.map((item) => ({ ...item, disabled: item.value === 'ADMIN' && !isAdmin }))} aria-label="New member role" /></label>
+  const isPending = pending || form.formState.isSubmitting
+  return <Dialog open={open} onOpenChange={onOpenChange} preventClose={isPending} title="Add member" description="Create an account for a workspace member." size="md" className="cv-member-dialog">
+    <FormProvider {...form}><form className="cv-dialog-form" noValidate onSubmit={form.handleSubmit(submit)}>
+      <FormField name="name" label="Full name">{({ id, invalid, describedBy }) => <Input id={id} {...form.register('name')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoComplete="name" autoFocus required maxLength={120} />}</FormField>
+      <FormField name="email" label="Work email">{({ id, invalid, describedBy }) => <Input id={id} {...form.register('email')} aria-invalid={invalid || undefined} aria-describedby={describedBy} type="email" autoComplete="email" required maxLength={254} />}</FormField>
+      <FormField name="temporaryPassword" label="Temporary password" description="Use at least 12 characters and no more than 72 UTF-8 bytes, then share it securely.">{({ id, invalid, describedBy }) => <PasswordInput id={id} {...form.register('temporaryPassword')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoComplete="new-password" required />}</FormField>
+      <FormField name="role" label="New member role">{({ id, invalid, describedBy }) => <Controller control={form.control} name="role" render={({ field }) => <Select id={id} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} required aria-invalid={invalid || undefined} aria-describedby={describedBy} options={memberRoles.map((item) => ({ ...item, disabled: item.value === 'ADMIN' && !isAdmin }))} />} />}</FormField>
       <footer className="cv-dialog__footer">
-        <Button type="button" variant="secondary" disabled={pending} onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" loading={pending} loadingLabel="Adding member">Add member</Button>
+        <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button type="submit" loading={isPending} loadingLabel="Adding member" disabled={!form.formState.isValid || isPending}>Add member</Button>
       </footer>
-    </form>
+    </form></FormProvider>
   </Dialog>
 }

@@ -1,0 +1,45 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { X } from 'lucide-react'
+import { clsx } from 'clsx'
+import type { ReactNode } from 'react'
+import './Dialog.css'
+
+export type DialogSize = 'sm' | 'md' | 'lg'
+
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  size = 'md',
+  alertDialog = false,
+  children,
+  className,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description?: string
+  size?: DialogSize
+  alertDialog?: boolean
+  children: ReactNode
+  className?: string
+}) {
+  return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay className="cv-dialog__overlay" />
+      <DialogPrimitive.Content role={alertDialog ? 'alertdialog' : 'dialog'} className={clsx('cv-dialog__content', `cv-dialog__content--${size}`, className)}>
+        <header className="cv-dialog__header">
+          <div className="cv-dialog__heading">
+            <DialogPrimitive.Title className="cv-dialog__title">{title}</DialogPrimitive.Title>
+            {description && <DialogPrimitive.Description className="cv-dialog__description">{description}</DialogPrimitive.Description>}
+          </div>
+          <DialogPrimitive.Close asChild>
+            <button type="button" className="cv-dialog__close" aria-label="Close dialog"><X size={17} aria-hidden="true" /></button>
+          </DialogPrimitive.Close>
+        </header>
+        {children}
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  </DialogPrimitive.Root>
+}

@@ -51,7 +51,8 @@ describe('CloudVault application entry and authentication', () => {
 
     expect(await screen.findByText('We could not verify those details. Check your email and password, then try again.')).toBeInTheDocument()
     expect(document.querySelector('.form-error')).not.toBeInTheDocument()
-    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    expect(post).toHaveBeenCalledWith('/auth/login', expect.any(Object))
   })
 
   it('uses one snackbar and focuses an invalid field without browser validation copy', async () => {

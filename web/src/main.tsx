@@ -4,6 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import axios from 'axios'
 import { BrowserRouter } from 'react-router-dom'
 import { feedback } from './lib/feedback'
+import '@fontsource-variable/ibm-plex-sans'
 import './index.css'
 import './loading.css'
 import './brand-logo.css'
@@ -24,7 +25,7 @@ const queryClient = new QueryClient({
         if (error.code === 'ECONNABORTED' || (error.response && error.response.status < 500)) return false
         return true
       },
-      staleTime: 30_000,
+      staleTime: 60_000,
       refetchOnWindowFocus: false,
     },
     mutations: { retry: 0 },

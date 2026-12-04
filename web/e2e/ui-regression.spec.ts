@@ -1,0 +1,287 @@
+import { expect, test, type Page, type Route } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+
+const screenshotDirectory = path.resolve(process.cwd(), '../docs/screenshots/ui-audit')
+const member = { id: 'member-2', name: 'Jordan Sample', email: 'jordan@example.test', role: 'EMPLOYEE', active: true, createdAt: '2026-11-20T10:00:00Z' }
+const categories = ['Contracts', 'Finance', 'Operations', 'People', 'Policies'].map((name, index) => ({ id: `category-${index + 1}`, name }))
+const tinyPng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaHAAAAFEAMERbpc7AAAAAElFTkSuQmCC', 'base64')
+
+async function fulfill(route: Route, status: number, body: unknown) {
+  await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+}
+
+async function mockApi(page: Page) {
+  let newMemberAdded = false
+  let addMemberAttempt = 0
+  const document = {
+    id: 'doc-safe-test', name: 'Synthetic guide.png', contentType: 'image/png', size: tinyPng.byteLength,
+    status: 'ACTIVE', category: 'Contracts', createdAt: '2026-12-01T10:00:00Z', starred: false,
+    legalHold: false, tags: [], version: 1,
+  }
+
+  await page.route('**/api/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    const endpoint = url.pathname.replace('/api/v1', '')
+    const method = route.request().method()
+    if (endpoint === '/auth/refresh') return fulfill(route, 401, { message: 'No active session' })
+    if (endpoint === '/auth/login') return fulfill(route, 200, {
+      accessToken: 'synthetic-test-token', expiresIn: 900,
+      user: { id: 'admin-1', name: 'Alex Example', email: 'alex@example.test', role: 'ADMIN', organizationName: 'Demo workspace' },
+    })
+    if (endpoint === '/workspace/summary') return fulfill(route, 200, { storageUsedBytes: 2048, storageLimitBytes: 1_073_741_824, trashCount: 0, theme: 'LIGHT' })
+    if (endpoint === '/dashboard') return fulfill(route, 200, {
+      totalDocuments: 4, activeDocuments: 4, archivedDocuments: 0, storageUsedBytes: 2048,
+      storageLimitBytes: 1_073_741_824, totalUsers: newMemberAdded ? 3 : 2, recentDocuments: [],
+      monthlyUploads: [{ month: 'Dec', count: 2 }], categoryCounts: [{ name: 'Contracts', count: 4 }], fileTypeCounts: [],
+    })
+    if (endpoint === '/audit') return fulfill(route, 200, { items: [], total: 0, page: 0, size: 5 })
+    if (endpoint === '/categories') return fulfill(route, 200, categories)
+    if (endpoint === '/retention') return fulfill(route, 200, {
+      items: categories.map((category, index) => ({ id: `policy-${index}`, category: category.name, retentionDays: 365, enabled: index % 2 === 0, updatedAt: '2026-12-01T10:00:00Z' })),
+      total: categories.length, page: 0, size: 100,
+    })
+    if (endpoint.startsWith('/retention/') && method === 'PUT') return fulfill(route, 200, { id: 'policy-0', category: decodeURIComponent(endpoint.slice('/retention/'.length)), retentionDays: 365, enabled: true, updatedAt: '2026-12-04T10:00:00Z' })
+    if (endpoint === '/users' && method === 'GET') return fulfill(route, 200, {
+      items: [{ id: 'admin-1', name: 'Alex Example', email: 'alex@example.test', role: 'ADMIN', active: true, createdAt: '2026-11-01T10:00:00Z' }, member, ...(newMemberAdded ? [{ id: 'member-3', name: 'Taylor Test', email: 'taylor@example.test', role: 'VIEWER', active: true, createdAt: '2026-12-04T10:00:00Z' }] : [])],
+      total: newMemberAdded ? 3 : 2, page: Number(url.searchParams.get('page') ?? 0), size: 25,
+    })
+    if (endpoint === '/users' && method === 'POST') {
+      addMemberAttempt += 1
+      if (addMemberAttempt === 1) return fulfill(route, 400, { message: 'Email already registered' })
+      newMemberAdded = true
+      return fulfill(route, 201, { id: 'member-3', name: 'Taylor Test', email: 'taylor@example.test', role: 'VIEWER', active: true })
+    }
+    if (endpoint === '/documents' && method === 'GET') return fulfill(route, 200, { items: [document], total: 1, page: 0, size: 10 })
+    if (endpoint === '/documents/doc-safe-test' && method === 'GET') return fulfill(route, 200, document)
+    if (endpoint === '/documents/doc-safe-test/versions') return fulfill(route, 200, [])
+    if (endpoint === '/folders') return fulfill(route, 200, { items: [], total: 0, page: 0, size: 100 })
+    if (endpoint === '/documents/doc-safe-test/content' && method === 'GET') return route.fulfill({ status: 200, contentType: 'image/png', body: tinyPng })
+    return fulfill(route, 200, {})
+  })
+}
+
+async function signIn(page: Page) {
+  await page.goto('/login')
+  await page.getByLabel('Work email').fill('alex@example.test')
+  await page.getByLabel('Password', { exact: true }).fill('SyntheticPassword123!')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
+  await expect(page.locator('.page-loading-indicator')).toHaveCount(0)
+  const welcome = page.getByText('Welcome back', { exact: true })
+  await welcome.waitFor({ state: 'visible' })
+  await page.locator('[data-sonner-toast]').filter({ hasText: 'Welcome back' }).locator('[data-close-button]').click()
+  await expect(welcome).toBeHidden()
+}
+
+async function dismissToasts(page: Page) {
+  await page.locator('[data-sonner-toast] [data-close-button]').evaluateAll((buttons) => {
+    buttons.forEach((button) => (button as HTMLButtonElement).click())
+  })
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+}
+
+async function expectNoVisibleNativeSelect(page: Page) {
+  const visibleControls = await page.locator('select').evaluateAll((elements) => elements.filter((element) => {
+    const bounds = element.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    return !element.hasAttribute('aria-hidden') && bounds.width > 8 && bounds.height > 8 && style.display !== 'none' && style.visibility !== 'hidden'
+  }).length)
+  expect(visibleControls).toBe(0)
+}
+
+test('People forms, themed role controls and snackbar recovery', async ({ page }) => {
+  await mockApi(page)
+  await mkdir(screenshotDirectory, { recursive: true })
+  await signIn(page)
+
+  await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontFamily)).toContain('IBM Plex Sans')
+  await page.getByRole('link', { name: 'People' }).click()
+  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible()
+  await expectNoVisibleNativeSelect(page)
+  await expect(page.getByText('2 members', { exact: true })).toBeVisible()
+
+  const roleFilter = page.getByRole('combobox', { name: 'Filter by role' })
+  await roleFilter.click()
+  await expect(page.getByRole('option', { name: 'Manager' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option', { name: 'Manager' })).toBeHidden()
+  await expect(roleFilter).toBeFocused()
+  await roleFilter.click()
+  await page.getByRole('option', { name: 'Manager' }).click()
+  await expect(roleFilter).toContainText('Manager')
+
+  await page.screenshot({ path: path.join(screenshotDirectory, 'people-desktop.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add member' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Full name')).toBeVisible()
+  await expect(dialog.getByLabel('Temporary password')).toBeVisible()
+  const roleSelector = dialog.getByRole('combobox', { name: 'New member role' })
+  await roleSelector.click()
+  await page.getByRole('option', { name: 'Viewer' }).click()
+  await expect(roleSelector).toContainText('Viewer')
+  await expectNoVisibleNativeSelect(page)
+
+  await dialog.getByLabel('Full name').fill('Taylor Test')
+  await dialog.getByLabel('Work email').fill('taylor@example.test')
+  await dialog.getByLabel('Temporary password').fill('SyntheticPassword123!')
+  await dialog.getByRole('button', { name: 'Add member' }).click()
+  await expect(page.getByText('That request could not be completed. Check the information and try again.')).toBeVisible()
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('Full name')).toHaveValue('Taylor Test')
+  await expect(dialog.getByLabel('Work email')).toHaveValue('taylor@example.test')
+  const layers = await page.evaluate(() => ({
+    toast: Number(getComputedStyle(document.querySelector('[data-sonner-toaster]')!).zIndex),
+    dialog: Number(getComputedStyle(document.querySelector('.cv-dialog__content')!).zIndex),
+  }))
+  expect(layers.toast).toBeGreaterThan(layers.dialog)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'people-add-member-error.png'), fullPage: true })
+
+  await dialog.getByRole('button', { name: 'Add member' }).click()
+  await expect(page.getByText('Member added')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Add member' })).toHaveCount(0)
+  await expect(page.getByText('3 members', { exact: true })).toBeVisible()
+  await dismissToasts(page)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => page.locator('.sidebar').evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0)
+  await page.getByRole('button', { name: 'Add member' }).click()
+  const mobileDialog = page.getByRole('dialog', { name: 'Add member' })
+  const dialogBounds = await mobileDialog.boundingBox()
+  expect(dialogBounds).not.toBeNull()
+  expect(dialogBounds!.x).toBeGreaterThanOrEqual(0)
+  expect(dialogBounds!.y).toBeGreaterThanOrEqual(0)
+  expect(dialogBounds!.x + dialogBounds!.width).toBeLessThanOrEqual(390)
+  expect(dialogBounds!.y + dialogBounds!.height).toBeLessThanOrEqual(844)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'people-mobile-dialog.png'), fullPage: true })
+  await mobileDialog.getByRole('button', { name: 'Cancel' }).click()
+})
+
+test('retention cards stay readable and separate at desktop and mobile widths', async ({ page }) => {
+  await mockApi(page)
+  await mkdir(screenshotDirectory, { recursive: true })
+  await signIn(page)
+  await page.getByRole('link', { name: 'Retention' }).click()
+  await expect(page.getByRole('heading', { name: 'Retention policies' })).toBeVisible()
+  const cards = page.locator('.retention-card')
+  await expect(cards).toHaveCount(5)
+  const saveRequest = page.waitForRequest((request) => request.url().endsWith('/api/v1/retention/Contracts') && request.method() === 'PUT')
+  await cards.first().getByRole('button', { name: 'Save policy' }).click()
+  const saved = await saveRequest
+  expect(saved.postDataJSON()).toEqual({ retentionDays: 365, enabled: true })
+  await expect(page.getByText('Retention policy saved')).toBeVisible()
+  await dismissToasts(page)
+
+  for (const width of [360, 390, 768, 1024, 1280, 1440, 1536, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    if (width <= 420) {
+      await expect.poll(() => page.locator('.sidebar').evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0)
+    }
+    const documentWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(documentWidth, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(width)
+    if (width <= 420) {
+      const mainColumn = await page.locator('.main-column').boundingBox()
+      expect(mainColumn?.x, `content should start at the viewport edge at ${width}px`).toBe(0)
+      expect(mainColumn?.width, `content should fill the viewport at ${width}px`).toBe(width)
+    }
+    for (const card of await cards.all()) {
+      const layout = await card.evaluate((element) => {
+        const label = element.querySelector('.switch-label span')!
+        const checkbox = element.querySelector('.switch-label input')!
+        const footer = element.querySelector('.retention-card-footer')!
+        const button = footer.querySelector('button')!
+        const labelBox = label.getBoundingClientRect()
+        const checkboxBox = checkbox.getBoundingClientRect()
+        const footerBox = footer.getBoundingClientRect()
+        const buttonBox = button.getBoundingClientRect()
+        return {
+          text: label.textContent?.trim(),
+          labelOverflow: label.scrollHeight > label.clientHeight + 1,
+          checkboxSeparateFromFooter: checkboxBox.bottom <= footerBox.top,
+          buttonSeparateFromLabel: labelBox.bottom <= buttonBox.top,
+          compactButton: buttonBox.width < element.getBoundingClientRect().width - 40,
+        }
+      })
+      expect(layout.text).toBe('Enable automatic archiving')
+      expect(layout.labelOverflow).toBe(false)
+      expect(layout.checkboxSeparateFromFooter).toBe(true)
+      expect(layout.buttonSeparateFromLabel).toBe(true)
+      expect(layout.compactButton).toBe(true)
+    }
+    if (width === 1440) {
+      await page.setViewportSize({ width, height: 1250 })
+      await page.screenshot({ path: path.join(screenshotDirectory, 'retention-desktop.png'), fullPage: true })
+    }
+    if (width === 390) {
+      await page.setViewportSize({ width, height: 1600 })
+      await page.screenshot({ path: path.join(screenshotDirectory, 'retention-mobile.png'), fullPage: true })
+    }
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click()
+  await expect(page.locator('.app-shell')).toHaveClass(/sidebar-collapsed/)
+  for (const width of [390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    if (width <= 420) await expect.poll(() => page.locator('.sidebar').evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `collapsed sidebar overflow at ${width}px`).toBeLessThanOrEqual(width)
+    for (const card of await cards.all()) {
+      const content = await card.evaluate((element) => ({
+        label: element.querySelector('.switch-label span')!.getBoundingClientRect(),
+        button: element.querySelector('.retention-card-footer button')!.getBoundingClientRect(),
+      }))
+      expect(content.label.width).toBeGreaterThan(100)
+      expect(content.button.top).toBeGreaterThanOrEqual(content.label.bottom)
+    }
+  }
+})
+
+test('custom date picker supports month/year navigation and sends an ISO filter value', async ({ page }) => {
+  await mockApi(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'All documents' }).click()
+  await page.getByRole('button', { name: 'Filter documents' }).click()
+  await expect(page.locator('input[type="date"]')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'From date' }).click()
+  const calendar = page.getByRole('dialog', { name: 'Choose from date' })
+  await expect(calendar).toBeVisible()
+  await calendar.getByRole('button', { name: /Choose month and year/ }).click()
+  const year = calendar.getByRole('spinbutton', { name: 'Calendar year' })
+  await year.fill('2025')
+  await calendar.getByRole('button', { name: 'Jan', exact: true }).click()
+  const filteredRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname.endsWith('/api/v1/documents') && url.searchParams.get('createdAfter') === '2025-01-15T00:00:00Z'
+  })
+  await calendar.getByRole('button', { name: /January 15.*2025/ }).click()
+  await filteredRequest
+  await expect(page.getByRole('button', { name: 'From date' })).toContainText('15/01/2025')
+})
+
+test('dashboard renders a complete single-category ring and six activity months', async ({ page }) => {
+  await mockApi(page)
+  await mkdir(screenshotDirectory, { recursive: true })
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Document activity' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'By category' })).toBeVisible()
+  await dismissToasts(page)
+  await expect(page.locator('.chart-area .recharts-xAxis .recharts-cartesian-axis-tick')).toHaveCount(6)
+  await expect(page.locator('.donut-wrap svg path')).toHaveCount(1)
+  const activityCurve = await page.locator('.chart-area .recharts-area-curve').boundingBox()
+  expect(activityCurve?.height).toBeGreaterThan(15)
+  const categoryRing = await page.locator('.donut-wrap .recharts-pie-sector path').boundingBox()
+  expect(categoryRing?.height).toBeGreaterThan(140)
+  await page.screenshot({ path: path.join(screenshotDirectory, 'dashboard-desktop.png'), fullPage: true })
+})
+
+test('authenticated image preview loads from a private API blob', async ({ page }) => {
+  await mockApi(page)
+  await signIn(page)
+  await page.getByRole('link', { name: 'All documents' }).click()
+  await page.getByRole('button', { name: 'Synthetic guide.png', exact: true }).click()
+  const preview = page.getByRole('img', { name: 'Synthetic guide.png' })
+  await expect(preview).toBeVisible()
+  await expect.poll(() => preview.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1)
+})

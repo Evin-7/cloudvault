@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, t
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Archive, ArrowDownToLine, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Command, Copy, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
+import { Archive, ArrowDownToLine, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Command, Copy, File, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
 import { api, formatBytes, initials, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSummary } from './api'
 import { useAuth } from './auth'
 import { feedback } from './lib/feedback'
@@ -21,6 +21,7 @@ import { IconButton } from './ui/IconButton'
 import { Button } from './ui/Button'
 import { UsersPage } from './UsersPage'
 import { BrandLogo } from './ui/BrandLogo'
+import { EmptyState, type EmptyStateProps } from './ui/EmptyState'
 import SettingsPage from './SettingsPage'
 import { applyPersonalThemePreference, getPersonalThemePreference } from './themePreference'
 
@@ -38,6 +39,18 @@ const navItems = [
   { label: 'Retention', path: '/retention', icon: Clock3, group: 'Administration' },
   { label: 'Settings', path: '/settings', icon: Settings, group: 'Administration' },
 ]
+
+function getDocumentEmptyState(collection?: string, search = ''): EmptyStateProps {
+  if (search.trim()) return { icon: Search, title: 'No results found', description: 'Try a different search or adjust your filters.' }
+  switch (collection) {
+    case 'favorites': return { icon: Star, title: 'No favorites yet', description: 'Star documents to find them quickly.' }
+    case 'recent': return { icon: Clock3, title: 'No recent documents', description: 'Recently opened documents will appear here.' }
+    case 'archive': return { icon: Archive, title: 'No archived documents', description: 'Archived documents will appear here.' }
+    case 'trash': return { icon: Trash2, title: 'Trash is empty', description: 'Deleted documents will appear here.' }
+    default: return { icon: File, title: 'No documents yet', description: 'Upload your first document to get started.' }
+  }
+}
+
 const DashboardCharts = lazy(() => import('./DashboardCharts'))
 
 function useWorkspaceSummary() {
@@ -368,6 +381,9 @@ function DocumentsPage({ collection }: { collection?: string }) {
   }
 
   const documents = query.data?.items ?? []
+  const emptyState = getDocumentEmptyState(collection, debounced)
+  const isSearchPending = search !== debounced
+  const showEmptyState = !query.isFetching && !isSearchPending && !query.isError && documents.length === 0
   return <div className="page-enter">
     <div className="page-heading">
       <div><span className="eyebrow">Document library</span><h1>{viewConfig.title}</h1><p>{viewConfig.description}</p></div>
@@ -410,16 +426,16 @@ function DocumentsPage({ collection }: { collection?: string }) {
           : <><button onClick={() => void runAction('archive', documents.filter((doc) => selected.includes(doc.id)))}><Archive size={15} /> Archive</button><button onClick={() => void runAction('trash', documents.filter((doc) => selected.includes(doc.id)))}><Trash2 size={15} /> Move to trash</button></>}
       <button className="bulk-clear" onClick={() => setSelected([])}>Clear selection</button>
     </div>}
-    <div className="panel document-panel">
+    {showEmptyState ? <EmptyState {...emptyState} /> : <div className="panel document-panel">
       {view === 'list'
-        ? <DocumentTable documents={documents} loading={query.isLoading} error={query.isError} selected={selected} onSelectionChange={setSelected} collection={collection} canPurge={canPurge} onAction={(action, document) => void runAction(action, [document])} onRetry={() => void query.refetch()} />
-        : <DocumentGrid documents={documents} loading={query.isLoading} error={query.isError} selected={selected} onSelectionChange={setSelected} collection={collection} canPurge={canPurge} onAction={(action, document) => void runAction(action, [document])} onRetry={() => void query.refetch()} />}
-    </div>
-    <div className="pagination"><span>Showing {documents.length} of {query.data?.total ?? 0} documents</span><div>
+        ? <DocumentTable documents={documents} loading={query.isFetching || isSearchPending} error={query.isError} selected={selected} onSelectionChange={setSelected} collection={collection} canPurge={canPurge} onAction={(action, document) => void runAction(action, [document])} onRetry={() => void query.refetch()} />
+        : <DocumentGrid documents={documents} loading={query.isFetching || isSearchPending} error={query.isError} selected={selected} onSelectionChange={setSelected} collection={collection} canPurge={canPurge} onAction={(action, document) => void runAction(action, [document])} onRetry={() => void query.refetch()} />}
+    </div>}
+    {!query.isError && (documents.length > 0 || (query.data?.total ?? 0) > 0) && <div className="pagination"><span>Showing {documents.length} of {query.data?.total ?? 0} documents</span><div>
       <button className="button small" disabled={page === 0} onClick={() => setPage((value) => Math.max(0, value - 1))}><ChevronLeft size={15} /> Previous</button>
       <span className="page-number">{page + 1}</span>
       <button className="button small" disabled={((documents.length) + page * 10) >= (query.data?.total ?? 0)} onClick={() => setPage((value) => value + 1)}>Next <ChevronRight size={15} /></button>
-    </div></div>
+    </div></div>}
   </div>
 }
 
@@ -438,7 +454,7 @@ function DocumentTable({ documents, loading, error = false, selected = [], onSel
   const toggle = (id: string) => onSelectionChange?.(selected.includes(id) ? selected.filter((selectedId) => selectedId !== id) : [...selected, id])
   const allSelected = documents.length > 0 && documents.every(({ id }) => selected.includes(id))
   if (error) return <div className="table-state"><ShieldCheck size={24} /><b>We couldn’t load these files</b><p>The API might be unavailable. Your existing files are safe.</p><button className="button small" onClick={onRetry}>Try again</button></div>
-  if (!loading && !documents.length) return <div className="empty-state"><span className="empty-icon"><Folder size={22} /></span><h3>{collection === 'trash' ? 'Your trash is empty' : 'Nothing here yet'}</h3><p>{collection === 'trash' ? 'Deleted documents will appear here.' : 'Documents uploaded to this workspace will appear here.'}</p></div>
+  if (!loading && !documents.length) return <EmptyState {...getDocumentEmptyState(collection ?? (compact ? 'recent' : undefined))} embedded />
   return <div className="table-scroll"><table className="document-table">
     <thead><tr>{!compact && onSelectionChange && <th className="check-cell"><input type="checkbox" aria-label="Select all documents" checked={allSelected} onChange={() => onSelectionChange(allSelected ? [] : documents.map(({ id }) => id))} /></th>}<th>NAME</th><th>OWNER</th><th>LAST MODIFIED</th><th>FILE SIZE</th><th>STATUS</th><th aria-label="Actions" /></tr></thead>
     <tbody>{loading ? <tr className="loading-row"><td colSpan={compact || !onSelectionChange ? 6 : 7}><LoadingState label="Loading documents" /></td></tr> : documents.map((doc) => <DocumentRow key={doc.id} document={doc} selected={selected.includes(doc.id)} onSelect={() => toggle(doc.id)} canSelect={!compact && Boolean(onSelectionChange)} canPurge={canPurge} onAction={onAction} />)}</tbody>
@@ -457,7 +473,7 @@ function DocumentGrid({ documents, loading, error, selected, onSelectionChange, 
   onRetry: () => void
 }) {
   if (error) return <div className="table-state"><ShieldCheck size={24} /><b>We couldn’t load these files</b><p>The API might be unavailable. Your existing files are safe.</p><button className="button small" onClick={onRetry}>Try again</button></div>
-  if (!loading && documents.length === 0) return <div className="empty-state"><span className="empty-icon"><Folder size={22} /></span><h3>{collection === 'trash' ? 'Your trash is empty' : 'Nothing here yet'}</h3><p>{collection === 'trash' ? 'Deleted documents will appear here.' : 'Documents uploaded to this workspace will appear here.'}</p></div>
+  if (!loading && documents.length === 0) return <EmptyState {...getDocumentEmptyState(collection)} embedded />
   if (loading) return <div className="document-grid"><LoadingState className="loading-state-grid" label="Loading documents" /></div>
   return <div className="document-grid">{documents.map((item) => <DocumentCard key={item.id} item={item} selected={selected.includes(item.id)} onSelect={() => onSelectionChange(selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id])} canPurge={canPurge} onAction={onAction} />)}</div>
 }
@@ -638,9 +654,9 @@ function FoldersPage() {
     <div className="page-heading"><div><span className="eyebrow">Workspace organization</span><h1>Folders</h1><p>Keep related files together.</p></div><button className="button primary" onClick={() => setCreating(true)}><FolderPlus size={16} /> New folder</button></div>
     <FolderCreateDialog open={creating} onOpenChange={setCreating} />
     {query.isError ? <div className="error-panel"><span>Folders could not be loaded.</span><button className="button small" onClick={() => void query.refetch()}>Retry</button></div>
-      : <div className="folder-grid">{query.isLoading ? <LoadingState className="loading-state-grid" label="Loading folders" />
-        : query.data?.items.length ? query.data.items.map((folder) => <FolderCard key={folder.id} folder={folder} onChanged={refreshFolders} />)
-          : <div className="empty-state"><span className="empty-icon"><Folder size={22} /></span><h3>No folders created</h3><p>Create a folder to organize workspace documents.</p></div>}</div>}
+      : query.isFetching ? <div className="folder-grid"><LoadingState className="loading-state-grid" label="Loading folders" /></div>
+        : query.data?.items.length ? <div className="folder-grid">{query.data.items.map((folder) => <FolderCard key={folder.id} folder={folder} onChanged={refreshFolders} />)}</div>
+          : <EmptyState icon={Folder} title="No folders yet" description="Create a folder to organize your documents." />}
   </div>
 }
 
@@ -704,7 +720,14 @@ function NotificationsPage() {
   const query = useQuery({ queryKey: ['notifications', 'page'], queryFn: async () => (await api.get<NotificationPage>('/notifications', { params: { page: 0, size: 50 } })).data })
   const mark = useMutation({ mutationFn: (id: string) => api.post(`/notifications/${id}/read`), onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }), onError: (error) => feedback.error(error, 'Notification could not be updated') })
   const markAll = useMutation({ mutationFn: () => api.post('/notifications/read-all'), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['notifications'] }); feedback.success('Notifications marked as read') }, onError: (error) => feedback.error(error, 'Notifications could not be updated') })
-  return <div className="page-enter"><div className="page-heading"><div><span className="eyebrow">Workspace updates</span><h1>Notifications</h1><p>Updates about files and workspace activity.</p></div><button className="button secondary" disabled={!query.data?.unreadCount || markAll.isPending} onClick={() => markAll.mutate()}><Check size={15} /> Mark all read</button></div><section className="panel notification-list-panel">{query.isLoading ? <div className="table-state"><LoadingState className="loading-state-table" label="Loading notifications" /></div> : query.isError ? <div className="table-state">Notifications could not be loaded.</div> : query.data?.page.items.length ? query.data.page.items.map((item) => <article className={`notification-row ${item.read ? '' : 'unread'}`} key={item.id}><span className="notification-row-icon"><Bell size={16} /></span><div><b>{item.title}</b><p>{item.body}</p><time>{new Date(item.createdAt).toLocaleString()}</time></div>{!item.read && <button className="button small" disabled={mark.isPending} onClick={() => mark.mutate(item.id)}>Mark read</button>}</article>) : <div className="empty-state"><span className="empty-icon"><Bell size={22} /></span><h3>You’re all caught up</h3><p>New document and workspace updates will appear here.</p></div>}</section></div>
+  const notifications = query.data?.page.items ?? []
+  return <div className="page-enter">
+    <div className="page-heading"><div><span className="eyebrow">Workspace updates</span><h1>Notifications</h1><p>Updates about files and workspace activity.</p></div><button className="button secondary" disabled={!query.data?.unreadCount || markAll.isPending} onClick={() => markAll.mutate()}><Check size={15} /> Mark all read</button></div>
+    {query.isError ? <section className="panel notification-list-panel"><div className="table-state">Notifications could not be loaded.</div></section>
+      : query.isFetching ? <section className="panel notification-list-panel"><div className="table-state"><LoadingState className="loading-state-table" label="Loading notifications" /></div></section>
+        : notifications.length ? <section className="panel notification-list-panel">{notifications.map((item) => <article className={`notification-row ${item.read ? '' : 'unread'}`} key={item.id}><span className="notification-row-icon"><Bell size={16} /></span><div><b>{item.title}</b><p>{item.body}</p><time>{new Date(item.createdAt).toLocaleString()}</time></div>{!item.read && <button className="button small" disabled={mark.isPending} onClick={() => mark.mutate(item.id)}>Mark read</button>}</article>)}</section>
+          : <EmptyState icon={Bell} title="No notifications" description="You're all caught up." />}
+  </div>
 }
 
 function RetentionPage() {

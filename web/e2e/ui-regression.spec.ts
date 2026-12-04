@@ -472,3 +472,56 @@ test('header popovers are exclusive and confirmations keep icons and actions ali
   expect(storageGeometry.labelRight).toBeLessThanOrEqual(storageGeometry.iconLeft)
   expect(Math.abs(storageGeometry.labelCenterY - storageGeometry.iconCenterY)).toBeLessThanOrEqual(2)
 })
+
+test('empty states use full-width page cards with distinct copy across themes and breakpoints', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/api/v1/documents*', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue()
+    return fulfill(route, 200, { items: [], total: 0, page: 0, size: 10 })
+  })
+  await signIn(page)
+  await expect(page.getByText('2.0 KB of 1.0 GB used', { exact: true })).toBeVisible()
+
+  const widths = [390, 768, 1440]
+  const themes = ['light', 'dark'] as const
+  const emptyPages = [
+    { link: 'Folders', title: 'No folders yet', description: 'Create a folder to organize your documents.' },
+    { link: 'Favorites', title: 'No favorites yet', description: 'Star documents to find them quickly.' },
+    { link: 'All documents', title: 'No documents yet', description: 'Upload your first document to get started.' },
+    { link: 'Recent', title: 'No recent documents', description: 'Recently opened documents will appear here.' },
+    { link: 'Archive', title: 'No archived documents', description: 'Archived documents will appear here.' },
+    { link: 'Trash', title: 'Trash is empty', description: 'Deleted documents will appear here.' },
+    { link: 'Notifications', title: 'No notifications', description: "You're all caught up." },
+  ]
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const theme of themes) {
+      await page.evaluate((selectedTheme) => { document.documentElement.dataset.theme = selectedTheme }, theme)
+      for (const emptyPage of emptyPages) {
+        if (width <= 760) await page.getByRole('button', { name: 'Open navigation' }).click()
+        await page.getByRole('link', { name: emptyPage.link, exact: true }).click()
+        await expect(page.getByRole('heading', { name: emptyPage.title, exact: true })).toBeVisible()
+        await expect(page.getByText(emptyPage.description, { exact: true })).toBeVisible()
+
+        const geometry = await page.locator('.empty-state-card').evaluate((card) => {
+          const rect = card.getBoundingClientRect()
+          return { width: rect.width, height: rect.height, parentWidth: card.parentElement!.getBoundingClientRect().width }
+        })
+        expect(geometry.height).toBeGreaterThanOrEqual(239)
+        expect(geometry.width / geometry.parentWidth).toBeGreaterThan(0.95)
+        await expect(page.locator('.pagination')).toHaveCount(0)
+
+        const expectedBackground = theme === 'dark' ? 'rgb(17, 24, 39)' : 'rgb(255, 255, 255)'
+        await expect.poll(() => page.locator('.empty-state-card').evaluate((card) => getComputedStyle(card).backgroundColor)).toBe(expectedBackground)
+      }
+
+      if (width <= 760) await page.getByRole('button', { name: 'Open navigation' }).click()
+      await page.getByRole('link', { name: 'All documents', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Search documents' }).fill('unmatched search')
+      await expect(page.getByRole('heading', { name: 'No results found', exact: true })).toBeVisible()
+      await expect(page.getByText('Try a different search or adjust your filters.', { exact: true })).toBeVisible()
+      await expect(page.locator('.pagination')).toHaveCount(0)
+    }
+  }
+})

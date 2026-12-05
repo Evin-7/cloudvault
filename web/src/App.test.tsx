@@ -35,7 +35,7 @@ describe('CloudVault application entry and authentication', () => {
     renderApp('/documents')
 
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    expect(api.post).toHaveBeenCalledWith('/auth/refresh')
+    expect(api.post).toHaveBeenCalledWith('/auth/refresh', undefined, { timeout: AUTH_REQUEST_TIMEOUT_MS })
   })
 
   it('shows a safe snackbar login error without leaving the sign-in form', async () => {

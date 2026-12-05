@@ -27,6 +27,7 @@ function App() {
   useEffect(() => {
     if (sessionCheckComplete || isPublicEntry) return
     let active = true
+    void prepareAuthService()
     void refreshSession().finally(() => { if (active) setSessionCheckComplete(true) })
     return () => { active = false }
   }, [isPublicEntry, sessionCheckComplete])

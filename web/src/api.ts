@@ -20,7 +20,7 @@ export function prepareAuthService(): Promise<void> {
 let refreshInFlight: Promise<AuthResponse | null> | null = null
 
 export function refreshSession(): Promise<AuthResponse | null> {
-  refreshInFlight ??= api.post<AuthResponse>('/auth/refresh').then(({ data }) => {
+  refreshInFlight ??= api.post<AuthResponse>('/auth/refresh', undefined, { timeout: AUTH_REQUEST_TIMEOUT_MS }).then(({ data }) => {
     useAuth.getState().setSession(data)
     return data
   }).catch(() => {

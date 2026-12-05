@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -48,6 +48,12 @@ const navItems = [
   { label: 'Retention', path: '/retention', icon: Clock3, group: 'Administration' },
   { label: 'Settings', path: '/settings', icon: Settings, group: 'Administration' },
 ]
+
+function getCurrentNavPath(pathname: string, search: string) {
+  const query = new URLSearchParams(search)
+  if (pathname === '/documents' && query.get('folderId')) return '/folders'
+  return navItems.find((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))?.path
+}
 
 function getDocumentEmptyState(collection?: string, search = ''): EmptyStateProps {
   if (search.trim()) return { icon: Search, title: 'No results found', description: 'Try a different search or adjust your filters.' }
@@ -124,7 +130,8 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
   const notificationsTriggerRef = useRef<HTMLButtonElement>(null)
   const profileTriggerRef = useRef<HTMLButtonElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
-  const current = navItems.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
+  const currentNavPath = getCurrentNavPath(location.pathname, location.search)
+  const current = navItems.find((item) => item.path === currentNavPath)
   const workspaceSummary = useWorkspaceSummary()
   const notifications = useQuery({ queryKey: ['notifications', 'header'], queryFn: async () => (await api.get<NotificationPage>('/notifications', { params: { page: 0, size: 8 } })).data, enabled: activeHeaderPopover === 'notifications' })
   const notificationRead = useMutation({ mutationFn: (id: string) => api.post(`/notifications/${id}/read`), onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }) })
@@ -169,7 +176,18 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
       <Link className="brand" to="/dashboard" aria-label="CloudVault dashboard"><BrandLogo size={collapsed && !mobileOpen ? 'compact' : 'sidebar'} /></Link>
       <div className="workspace-switch" aria-label="Current workspace"><span className="workspace-avatar">{initials(user?.organizationName || 'CV')}</span><span className="workspace-meta"><b>{user?.organizationName || 'My workspace'}</b><small>Team workspace</small></span></div>
       <nav className="side-nav" aria-label="Main navigation">
-        {['Workspace', 'Lifecycle', 'Administration'].map((group) => <div className="nav-group" key={group}><p className="nav-caption">{group}</p>{navItems.filter((item) => item.group === group).map(({ label, path, icon: Icon }) => <NavLink key={path} to={path} title={collapsed ? label : undefined} onClick={() => { setMobileOpen(false); setActiveHeaderPopover(null) }} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === 'Trash' && (workspaceSummary.data?.trashCount ?? 0) > 0 && <span className="nav-count">{workspaceSummary.data?.trashCount}</span>}</NavLink>)}</div>)}
+        {['Workspace', 'Lifecycle', 'Administration'].map((group) => (
+          <div className="nav-group" key={group}>
+            <p className="nav-caption">{group}</p>
+            {navItems.filter((item) => item.group === group).map(({ label, path, icon: Icon }) => {
+              const active = path === currentNavPath
+              return <Link key={path} to={path} title={collapsed ? label : undefined} onClick={() => { setMobileOpen(false); setActiveHeaderPopover(null) }} className={`nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
+                <Icon size={17} strokeWidth={1.8} /><span>{label}</span>
+                {label === 'Trash' && (workspaceSummary.data?.trashCount ?? 0) > 0 && <span className="nav-count">{workspaceSummary.data?.trashCount}</span>}
+              </Link>
+            })}
+          </div>
+        ))}
       </nav>
       <div className="storage-card"><div className="storage-heading"><span><HardDrive size={15} /> Storage</span><span className="storage-percent">{workspaceSummary.data ? `${Math.min(100, Math.round(workspaceSummary.data.storageUsedBytes / Math.max(1, workspaceSummary.data.storageLimitBytes) * 100))}%` : '—'}</span></div><div className="storage-track"><i style={{ width: `${workspaceSummary.data ? Math.min(100, Math.round(workspaceSummary.data.storageUsedBytes / Math.max(1, workspaceSummary.data.storageLimitBytes) * 100)) : 0}%` }} /></div><p>{workspaceSummary.data ? `${formatBytes(workspaceSummary.data.storageUsedBytes)} of ${formatBytes(workspaceSummary.data.storageLimitBytes)} used` : workspaceSummary.isLoading ? null : 'Storage status unavailable'}</p><Link to="/settings#workspace" className="storage-link" onClick={() => setMobileOpen(false)}><span>Manage storage</span><ChevronRight size={14} aria-hidden="true" /></Link></div>
       <div className="sidebar-bottom">{import.meta.env.DEV && <a className="nav-link" href="/q/swagger-ui/" target="_blank" rel="noreferrer"><CircleHelp size={17} /><span>API documentation</span></a>}<button className="nav-link" onClick={() => setCollapsed((value) => !value)}><PanelLeftClose size={17} /><span>Collapse sidebar</span></button></div>

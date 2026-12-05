@@ -265,6 +265,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
     mutationFn: async ({ action, ids }: { action: string; ids: string[] }) => api.post('/documents/bulk/' + action, ids),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['documents'] })
+      void queryClient.invalidateQueries({ queryKey: ['folders'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
       setSelected([])
@@ -287,6 +288,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
           try {
             await api.delete('/documents/' + document.id + '/purge')
             void queryClient.invalidateQueries({ queryKey: ['documents'] })
+            void queryClient.invalidateQueries({ queryKey: ['folders'] })
             void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
             void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
             setSelected([])
@@ -330,6 +332,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
       try {
         await api.post('/documents/' + document.id + '/copy', { name: 'Copy of ' + document.name, folderId: document.folderId || null })
         void queryClient.invalidateQueries({ queryKey: ['documents'] })
+        void queryClient.invalidateQueries({ queryKey: ['folders'] })
         void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
         feedback.success('Document copied')
@@ -351,6 +354,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
       }
       const body = new FormData()
       body.append('file', file)
+      if (folderId) body.append('folderId', folderId)
       setUploadProgress(0)
       const notificationId = feedback.loading('Uploading ' + file.name + '…')
       try {
@@ -366,6 +370,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
     }
     setUploadProgress(null)
     void queryClient.invalidateQueries({ queryKey: ['documents'] })
+    void queryClient.invalidateQueries({ queryKey: ['folders'] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
     return filesToRetry
@@ -388,12 +393,16 @@ function DocumentsPage({ collection }: { collection?: string }) {
   }
 
   const documents = query.data?.items ?? []
-  const emptyState = getDocumentEmptyState(collection, debounced)
+  const emptyState = folderId
+    ? debounced.trim()
+      ? getDocumentEmptyState(collection, debounced)
+      : { icon: Folder, title: 'This folder is empty', description: 'Upload files here or choose this folder in a document’s details to move it here.' }
+    : getDocumentEmptyState(collection, debounced)
   const isSearchPending = search !== debounced
   const showEmptyState = !query.isFetching && !isSearchPending && !query.isError && documents.length === 0
   return <div className="page-enter">
     <div className="page-heading">
-      <div><span className="eyebrow">Document library</span><h1>{viewConfig.title}</h1><p>{viewConfig.description}</p></div>
+      <div><span className="eyebrow">{folderId ? 'Folder' : 'Document library'}</span><h1>{folderId ? 'Folder contents' : viewConfig.title}</h1><p>{folderId ? 'Files in this folder. Uploads from here will be saved to this folder.' : viewConfig.description}</p></div>
       {viewConfig.upload && <button className="button primary" onClick={() => setShowUpload(true)}><Upload size={16} /> Upload files</button>}
     </div>
     <div className="library-toolbar">
@@ -596,8 +605,8 @@ function DocumentDetailsPage() {
   const isPdfPreview = document?.contentType === 'application/pdf'
   const preview = useQuery({ queryKey: ['document-preview', id], queryFn: async () => { const { data } = await api.get<Blob>(`/documents/${id}/content?disposition=inline`, { responseType: 'blob' }); return URL.createObjectURL(data) }, enabled: previewEnabled, staleTime: Infinity })
   useEffect(() => () => { if (preview.data) URL.revokeObjectURL(preview.data) }, [preview.data])
-  const update = useMutation({ mutationFn: (body: Record<string, unknown>) => api.patch(`/documents/${id}`, body), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); feedback.success('Document details saved') }, onError: (error) => feedback.error(error, 'Document details could not be saved') })
-  const lifecycle = useMutation({ mutationFn: (action: string) => api.post(`/documents/${id}/${action}`), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('Document status updated') }, onError: (error) => feedback.error(error, 'Document status could not be changed') })
+  const update = useMutation({ mutationFn: (body: Record<string, unknown>) => api.patch(`/documents/${id}`, body), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['folders'] }); feedback.success('Document details saved') }, onError: (error) => feedback.error(error, 'Document details could not be saved') })
+  const lifecycle = useMutation({ mutationFn: (action: string) => api.post(`/documents/${id}/${action}`), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['folders'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('Document status updated') }, onError: (error) => feedback.error(error, 'Document status could not be changed') })
   const hold = useMutation({ mutationFn: (held: boolean) => api.post(`/documents/${id}/legal-hold`, { held }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); feedback.success('Legal hold updated') }, onError: (error) => feedback.error(error, 'Legal hold could not be updated') })
   const addVersion = useMutation({ mutationFn: (form: FormData) => api.post(`/documents/${id}/versions`, form), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['versions', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('New version uploaded'); if (fileInput.current) fileInput.current.value = '' }, onError: (error) => feedback.error(error, 'New version could not be uploaded') })
   const restoreVersion = useMutation({ mutationFn: (versionNumber: number) => api.post(`/documents/${id}/versions/${versionNumber}/restore`), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['versions', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('Version restored as the latest version') }, onError: (error) => feedback.error(error, 'This version could not be restored') })
@@ -679,6 +688,7 @@ function DocumentDetailsPage() {
       onConfirm: async () => {
         try {
           await api.delete(`/documents/${id}/purge`)
+          void queryClient.invalidateQueries({ queryKey: ['folders'] })
           void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
           void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
           feedback.success('Permanent deletion queued')

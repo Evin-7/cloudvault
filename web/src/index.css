@@ -808,3 +808,29 @@ textarea,
     height: 220px;
   }
 }
+
+.breadcrumbs a:hover {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .breadcrumbs {
+    min-width: 0;
+  }
+
+  .breadcrumbs strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .breadcrumbs > a:first-child,
+  .breadcrumbs > svg:first-of-type {
+    display: none;
+  }
+}

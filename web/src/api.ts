@@ -51,7 +51,7 @@ export type User = { id: string; name: string; email: string; role: string; orga
 export type AuthResponse = { accessToken: string; expiresIn: number; user: User }
 export type DocumentItem = {
   id: string; name: string; description?: string; contentType: string; size: number; status: 'ACTIVE' | 'ARCHIVED' | 'TRASHED'
-  category?: string; folderId?: string; createdAt: string; createdBy?: string; starred: boolean; legalHold: boolean; retentionUntil?: string; tags: string[]; version?: number
+  category?: string; folderId?: string; createdAt: string; updatedAt?: string; createdBy?: string; starred: boolean; legalHold: boolean; retentionUntil?: string; tags: string[]; version?: number
 }
 export type VersionItem = { id: string; versionNumber: number; name: string; contentType: string; size: number; checksum: string; createdBy: string; createdAt: string }
 export type Page<T> = { items: T[]; total: number; page: number; size: number }

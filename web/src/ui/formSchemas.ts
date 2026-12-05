@@ -53,13 +53,11 @@ export const documentMetadataSchema = z.object({
   description: z.string().max(2000, 'Description must be 2,000 characters or fewer.'),
   category: z.string().min(1, 'Choose a category.'),
   folderId: z.string(),
-  tags: z.string(),
+  tags: z.array(z.string()),
 }).superRefine(({ tags }, context) => {
-  const values = tags.split(',').map((tag) => tag.trim())
-  if (tags.trim() && values.some((tag) => !tag)) context.addIssue({ code: 'custom', path: ['tags'], message: 'Remove empty tags.' })
-  const entries = values.filter(Boolean)
-  if (entries.length > 20) context.addIssue({ code: 'custom', path: ['tags'], message: 'Use no more than 20 tags.' })
-  if (entries.some((tag) => Array.from(tag).length > 50)) context.addIssue({ code: 'custom', path: ['tags'], message: 'Each tag must be 50 characters or fewer.' })
+  if (tags.length > 20) context.addIssue({ code: 'custom', path: ['tags'], message: 'Use no more than 20 tags.' })
+  if (tags.some((tag) => !tag.trim())) context.addIssue({ code: 'custom', path: ['tags'], message: 'Remove empty tags.' })
+  if (tags.some((tag) => Array.from(tag).length > 50)) context.addIssue({ code: 'custom', path: ['tags'], message: 'Each tag must be 50 characters or fewer.' })
 })
 
 export const retentionSchema = z.object({

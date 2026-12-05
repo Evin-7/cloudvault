@@ -24,12 +24,15 @@ import { documentMetadataSchema, renameFolderSchema, retentionSchema, versionUpl
 import { UploadFilesDialog } from './ui/UploadFilesDialog'
 import { IconButton } from './ui/IconButton'
 import { Button } from './ui/Button'
+import { TagInput } from './ui/TagInput'
+import { DocumentPreview } from './DocumentPreview'
 import { UsersPage } from './UsersPage'
 import { BrandLogo } from './ui/BrandLogo'
 import { EmptyState, type EmptyStateProps } from './ui/EmptyState'
 import SettingsPage from './SettingsPage'
 import { applyPersonalThemePreference, getPersonalThemePreference } from './themePreference'
 import './document-form.css'
+import './document-details.css'
 
 const navItems = [
   { label: 'Overview', path: '/dashboard', icon: Home, group: 'Workspace' },
@@ -582,7 +585,7 @@ function DocumentDetailsPage() {
   const document = documentQuery.data
   const metadataForm = useForm<DocumentMetadataValues>({
     resolver: zodResolver(documentMetadataSchema), mode: 'onChange', reValidateMode: 'onChange',
-    defaultValues: { name: '', description: '', category: 'General', folderId: '__unfiled__', tags: '' },
+    defaultValues: { name: '', description: '', category: 'General', folderId: '__unfiled__', tags: [] },
   })
   const versionForm = useForm<VersionUploadValues>({
     resolver: zodResolver(versionUploadSchema), mode: 'onChange', reValidateMode: 'onChange',
@@ -598,13 +601,8 @@ function DocumentDetailsPage() {
   useEffect(() => {
     if (!document || initializedDocumentId.current === document.id) return
     initializedDocumentId.current = document.id
-    resetMetadata({ name: document.name, description: document.description || '', category: document.category || 'General', folderId: document.folderId || '__unfiled__', tags: document.tags.join(', ') })
+    resetMetadata({ name: document.name, description: document.description || '', category: document.category || 'General', folderId: document.folderId || '__unfiled__', tags: document.tags })
   }, [document, resetMetadata])
-  const previewEnabled = Boolean(document && (document.contentType === 'application/pdf' || document.contentType.startsWith('image/') || document.contentType === 'text/plain'))
-  // Chromium's native PDF viewer cannot render a sandboxed blob URL; it isolates PDF content itself.
-  const isPdfPreview = document?.contentType === 'application/pdf'
-  const preview = useQuery({ queryKey: ['document-preview', id], queryFn: async () => { const { data } = await api.get<Blob>(`/documents/${id}/content?disposition=inline`, { responseType: 'blob' }); return URL.createObjectURL(data) }, enabled: previewEnabled, staleTime: Infinity })
-  useEffect(() => () => { if (preview.data) URL.revokeObjectURL(preview.data) }, [preview.data])
   const update = useMutation({ mutationFn: (body: Record<string, unknown>) => api.patch(`/documents/${id}`, body), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['folders'] }); feedback.success('Document details saved') }, onError: (error) => feedback.error(error, 'Document details could not be saved') })
   const lifecycle = useMutation({ mutationFn: (action: string) => api.post(`/documents/${id}/${action}`), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); void queryClient.invalidateQueries({ queryKey: ['documents'] }); void queryClient.invalidateQueries({ queryKey: ['folders'] }); void queryClient.invalidateQueries({ queryKey: ['dashboard'] }); void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] }); feedback.success('Document status updated') }, onError: (error) => feedback.error(error, 'Document status could not be changed') })
   const hold = useMutation({ mutationFn: (held: boolean) => api.post(`/documents/${id}/legal-hold`, { held }), onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['document', id] }); feedback.success('Legal hold updated') }, onError: (error) => feedback.error(error, 'Legal hold could not be updated') })
@@ -616,7 +614,7 @@ function DocumentDetailsPage() {
     if (metadataSubmission.current || !canEdit) return
     metadataSubmission.current = true
     const selectedFolder = values.folderId === '__unfiled__' ? '' : values.folderId
-    const tags = values.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
+    const tags = values.tags.map((tag) => tag.trim()).filter(Boolean)
     try {
       await update.mutateAsync({ name: values.name.trim(), description: values.description, category: values.category, folderId: selectedFolder || null, clearFolder: !selectedFolder, tags })
       metadataForm.reset(values)
@@ -703,25 +701,67 @@ function DocumentDetailsPage() {
   if (documentQuery.isLoading) return <div className="page-enter"><div className="panel detail-loading"><LoadingState className="loading-state-panel" label="Loading document" /></div></div>
   if (documentQuery.isError || !document) return <div className="page-enter"><div className="error-panel"><ShieldCheck size={22} /><div><b>Document not found</b><span>It may have been removed or you may not have access.</span></div><Link className="button small" to="/documents">Back to documents</Link></div></div>
   const canEdit = user?.role !== 'VIEWER'
-  const isPreviewable = previewEnabled
-  const Icon = document.contentType.startsWith('image/') ? FileImage : document.contentType === 'application/pdf' ? FileCheck2 : FileText
-  return <div className="page-enter"><div className="page-heading"><div><button className="back-link" onClick={() => navigate(-1)}><ChevronLeft size={15} /> Documents</button><span className="eyebrow">Document details</span><h1>{document.name}</h1><p>{document.description || `${document.category || 'General'} · ${formatBytes(document.size)} · version ${document.version ?? 1}`}</p></div><div className="detail-actions"><button className="button secondary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download</button>{canEdit && document.status === 'ACTIVE' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('archive')}><Archive size={15} /> Archive</button>}{canEdit && document.status === 'ARCHIVED' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('restore')}><FileArchive size={15} /> Restore</button>}{canEdit && document.status !== 'TRASHED' && <button className="button danger-button" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('trash')}><Trash2 size={15} /> Move to trash</button>}{document.status === 'TRASHED' && <button className="button secondary" onClick={() => void confirmLifecycleAction('restore-trash')}><Check size={15} /> Restore</button>}{document.status === 'TRASHED' && user?.role === 'ADMIN' && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} /> Delete permanently</button>}</div></div>
-    <div className="document-detail-layout"><section className="panel document-preview-panel"><div className="detail-panel-heading"><span className={`file-type-icon ${document.contentType.startsWith('image/') ? 'image' : document.contentType === 'application/pdf' ? 'pdf' : ''}`}><Icon size={18} /></span><div><b>Preview</b><small>{document.contentType}</small></div><StatusBadge status={document.status} /></div>{isPreviewable ? preview.isLoading ? <div className="preview-loading"><LoadingState label="Preparing secure preview" size={22} /></div> : preview.isError ? <div className="table-state">This file’s preview could not be loaded. <button className="text-link" onClick={() => void preview.refetch()}>Try again</button></div> : document.contentType.startsWith('image/') ? <img className="image-preview" src={preview.data} alt={document.name} /> : <iframe className="file-preview" src={preview.data} title={`Preview of ${document.name}`} sandbox={isPdfPreview ? undefined : ''} referrerPolicy="no-referrer" /> : <div className="unsupported-preview"><FileText size={28} /><b>Preview is unavailable for this file type</b><span>Download the original file to open it.</span><button className="button primary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download file</button></div>}</section>
+  const protectionAllowed = user?.role === 'ADMIN' || user?.role === 'MANAGER'
+  const actionItems: DropdownMenuItem[] = [
+    { label: 'Download', icon: <ArrowDownToLine size={15} />, onSelect: () => void download() },
+    ...(canEdit && document.status === 'ACTIVE' ? [{ label: 'Archive', icon: <Archive size={15} />, disabled: lifecycle.isPending, onSelect: () => void confirmLifecycleAction('archive') }] : []),
+    ...(canEdit && document.status === 'ARCHIVED' ? [{ label: 'Restore', icon: <FileArchive size={15} />, disabled: lifecycle.isPending, onSelect: () => void confirmLifecycleAction('restore') }] : []),
+    ...(canEdit && document.status !== 'TRASHED' ? [{ label: 'Move to trash', icon: <Trash2 size={15} />, disabled: lifecycle.isPending, destructive: true, onSelect: () => void confirmLifecycleAction('trash') }] : []),
+    ...(document.status === 'TRASHED' ? [{ label: 'Restore', icon: <Check size={15} />, onSelect: () => void confirmLifecycleAction('restore-trash') }] : []),
+    ...(document.status === 'TRASHED' && user?.role === 'ADMIN' ? [{ label: 'Delete permanently', icon: <Trash2 size={15} />, destructive: true, onSelect: () => void permanentlyDelete() }] : []),
+  ]
+  return <div className="page-enter document-details-page">
+    <header className="document-details-header">
+      <div className="document-details-heading">
+        <nav className="document-detail-breadcrumbs" aria-label="Breadcrumb">
+          <Link to="/documents">Documents</Link><ChevronRight size={14} aria-hidden="true" /><span aria-current="page">Details</span>
+        </nav>
+        <div className="document-title-row"><h1 title={document.name}>{document.name}</h1><div className="document-details-mobile-actions"><DropdownMenu label="Document actions" trigger={<IconButton label="Document actions" className="detail-action-trigger"><MoreHorizontal size={18} /></IconButton>} items={actionItems} /></div></div>
+        <div className="document-meta-line"><span>{formatBytes(document.size)}</span><i aria-hidden="true" /><span>{document.contentType}</span><i aria-hidden="true" /><span>Version {document.version ?? 1}</span><i aria-hidden="true" /><StatusBadge status={document.status} /></div>
+      </div>
+      <div className="detail-actions detail-actions-desktop">
+        <button className="button secondary" onClick={() => void download()}><ArrowDownToLine size={15} /> Download</button>
+        {canEdit && document.status === 'ACTIVE' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('archive')}><Archive size={15} /> Archive</button>}
+        {canEdit && document.status === 'ARCHIVED' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('restore')}><FileArchive size={15} /> Restore</button>}
+        {canEdit && document.status !== 'TRASHED' && <button className="button danger-button" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('trash')}><Trash2 size={15} /> Move to trash</button>}
+        {document.status === 'TRASHED' && <button className="button secondary" onClick={() => void confirmLifecycleAction('restore-trash')}><Check size={15} /> Restore</button>}
+        {document.status === 'TRASHED' && user?.role === 'ADMIN' && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} /> Delete permanently</button>}
+      </div>
+    </header>
+    <div className="document-detail-layout">
+      <DocumentPreview key={`${document.id}:${document.version ?? 1}`} document={document} onDownload={() => void download()} />
       <aside className="detail-side">
         <FormProvider {...metadataForm}><form className="panel detail-form" noValidate onSubmit={metadataForm.handleSubmit(saveMetadata)}>
-          <div><h2>File information</h2><p>Update metadata and organization.</p></div>
+          <div className="detail-card-heading"><span className="eyebrow">Metadata</span><h2>File information</h2><p>Update the file name, description and organization.</p></div>
           <FormField name="name" label="File name">{({ id: fieldId, invalid, describedBy }) => <Input id={fieldId} {...metadataForm.register('name')} maxLength={240} required disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} />}</FormField>
           <FormField name="description" label="Description">{({ id: fieldId, invalid, describedBy }) => <textarea id={fieldId} {...metadataForm.register('description')} maxLength={2000} rows={3} disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} />}</FormField>
           <FormField name="category" label="Category">{({ id: fieldId, invalid, describedBy }) => <Controller control={metadataForm.control} name="category" render={({ field }) => <Select id={fieldId} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} disabled={!canEdit} required aria-invalid={invalid || undefined} aria-describedby={describedBy} options={[...(document.category && !categories.data?.some((value) => value.name === document.category) ? [{ value: document.category, label: document.category }] : []), ...(categories.data ?? []).map((value) => ({ value: value.name, label: value.name }))]} />} />}</FormField>
           <FormField name="folderId" label="Folder">{({ id: fieldId, invalid, describedBy }) => <Controller control={metadataForm.control} name="folderId" render={({ field }) => <Select id={fieldId} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} options={[{ value: '__unfiled__', label: 'Unfiled' }, ...(folders.data?.items ?? []).map((folder) => ({ value: folder.id, label: folder.name }))]} />} />}</FormField>
-          <FormField name="tags" label="Tags" description="Separate tags with commas. Up to 20 tags, 50 characters each.">{({ id: fieldId, invalid, describedBy }) => <Input id={fieldId} {...metadataForm.register('tags')} placeholder="Comma-separated tags" disabled={!canEdit} aria-invalid={invalid || undefined} aria-describedby={describedBy} />}</FormField>
-          {canEdit && <Button type="submit" disabled={!metadataForm.formState.isValid || !metadataForm.formState.isDirty || update.isPending || metadataForm.formState.isSubmitting} loading={update.isPending || metadataForm.formState.isSubmitting} loadingLabel="Saving details">Save details</Button>}
-          {user?.role === 'ADMIN' || user?.role === 'MANAGER' ? <button type="button" className="button secondary" disabled={hold.isPending} onClick={() => void confirmLegalHoldChange()}><ShieldCheck size={15} /> {document.legalHold ? 'Release legal hold' : 'Apply legal hold'}</button> : null}
+          <FormField name="tags" label="Tags" description="Press Enter or comma to add a tag. Up to 20 tags, 50 characters each.">{({ id: fieldId, invalid, describedBy }) => <Controller control={metadataForm.control} name="tags" render={({ field }) => <TagInput id={fieldId} value={field.value} onChange={field.onChange} onBlur={field.onBlur} disabled={!canEdit} invalid={invalid} describedBy={describedBy} />} />}</FormField>
+          {canEdit && <div className="detail-form-footer"><Button type="submit" disabled={!metadataForm.formState.isValid || !metadataForm.formState.isDirty || update.isPending || metadataForm.formState.isSubmitting} loading={update.isPending || metadataForm.formState.isSubmitting} loadingLabel="Saving details">Save details</Button></div>}
         </form></FormProvider>
+        <section className="panel document-facts-panel">
+          <div className="detail-card-heading"><span className="eyebrow">File record</span><h2>Document details</h2></div>
+          <dl className="document-facts-grid">
+            <div><dt>Uploaded by</dt><dd>{document.createdBy || '—'}</dd></div>
+            <div><dt>Created</dt><dd>{new Date(document.createdAt).toLocaleString()}</dd></div>
+            <div><dt>Last modified</dt><dd>{new Date(document.updatedAt || document.createdAt).toLocaleString()}</dd></div>
+            <div><dt>File size</dt><dd>{formatBytes(document.size)}</dd></div>
+            <div><dt>MIME type</dt><dd title={document.contentType}>{document.contentType}</dd></div>
+            <div><dt>Current version</dt><dd>{document.version ?? 1}</dd></div>
+            <div><dt>Status</dt><dd><StatusBadge status={document.status} /></dd></div>
+            {document.retentionUntil && <div><dt>Retention until</dt><dd>{new Date(`${document.retentionUntil}T00:00:00`).toLocaleDateString()}</dd></div>}
+          </dl>
+        </section>
+        <section className="panel protection-panel">
+          <div className="detail-card-heading"><span className="eyebrow">Protection</span><h2>Legal hold</h2><p>{document.legalHold ? 'This document is protected from normal retention and deletion.' : 'A legal hold prevents changes and deletion while an investigation or legal matter is active.'}</p></div>
+          <div className="protection-status"><ShieldCheck size={17} /><span>{document.legalHold ? 'Legal hold applied' : 'No legal hold'}</span></div>
+          {protectionAllowed && <button type="button" className={`button ${document.legalHold ? 'secondary' : 'primary'}`} disabled={hold.isPending} onClick={() => void confirmLegalHoldChange()}>{hold.isPending ? 'Updating…' : document.legalHold ? 'Release legal hold' : 'Apply legal hold'}</button>}
+        </section>
         <section className="panel version-panel">
-          <div><h2>Version history</h2><p>Previous file versions stay available for audit and recovery.</p></div>
+          <div className="detail-card-heading"><span className="eyebrow">History</span><h2>Version history</h2><p>Earlier versions remain available for audit and recovery.</p></div>
           {canEdit && document.status !== 'TRASHED' && <FormProvider {...versionForm}><form className="version-upload-form" noValidate onSubmit={versionForm.handleSubmit(uploadVersion)}>
-            <FormField name="file" label="New version file" description="PDF, PNG, JPG, GIF, WebP, TXT, MD, CSV, LOG, DOCX, XLSX or PPTX · up to 25 MB.">{({ id: fieldId, invalid, describedBy }) => <Controller control={versionForm.control} name="file" render={({ field }) => <div className="version-upload-controls">
+            <FormField name="file" label="Upload a new version" description="PDF, images, text and Office documents · up to 25 MB.">{({ id: fieldId, invalid, describedBy }) => <Controller control={versionForm.control} name="file" render={({ field }) => <div className="version-upload-controls">
               <input ref={(element) => { field.ref(element); fileInput.current = element }} id={fieldId} className="sr-only" type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.log,.docx,.xlsx,.pptx" required disabled={addVersion.isPending} aria-invalid={invalid || undefined} aria-describedby={describedBy} onBlur={field.onBlur} onChange={(event) => { const file = event.target.files?.[0]; if (file) { versionForm.clearErrors('file'); field.onChange(file) } event.target.value = '' }} />
               <Button type="button" variant="secondary" disabled={addVersion.isPending} onClick={() => fileInput.current?.click()}>Choose file</Button>
               <span className="version-selected-file">{field.value?.name ?? 'No file selected'}</span>
@@ -729,9 +769,10 @@ function DocumentDetailsPage() {
             {versionExceedsAvailable && <p className="cv-form-advisory" role="status">This file exceeds the last reported available storage. You can still try; the server will check the current quota.</p>}
             <Button type="submit" disabled={!versionForm.formState.isValid || addVersion.isPending || versionForm.formState.isSubmitting} loading={addVersion.isPending || versionForm.formState.isSubmitting} loadingLabel="Uploading version">Upload new version</Button>
           </form></FormProvider>}
-          {versionQuery.isError ? <p className="table-state">Version history could not be loaded.</p> : <ol className="version-list">{versionQuery.data?.map((version) => <li key={version.id}><span className="version-number">v{version.versionNumber}</span><span><b>{version.name}</b><small>{version.createdBy} · {new Date(version.createdAt).toLocaleString()}</small></span><span>{formatBytes(version.size)}</span><button className="icon-button bordered" aria-label={`Download version ${version.versionNumber}`} onClick={() => void downloadVersion(version)}><ArrowDownToLine size={14} /></button>{canEdit && document.status !== 'TRASHED' && version.versionNumber !== document.version && <button className="button small" disabled={restoreVersion.isPending} onClick={() => void confirmVersionRestore(version)}>Restore</button>}</li>)}{!versionQuery.isLoading && !versionQuery.data?.length && <li>No prior versions.</li>}</ol>}
+          {versionQuery.isError ? <div className="detail-inline-state" role="alert"><span>Version history could not be loaded.</span><button type="button" className="text-link" onClick={() => void versionQuery.refetch()}>Retry</button></div> : versionQuery.isLoading ? <div className="detail-version-loading"><LoadingState label="Loading versions" size={18} /></div> : <ol className="version-list">{versionQuery.data?.map((version) => <li key={version.id}><span className="version-number">v{version.versionNumber}</span><span><b>{version.name}</b><small>{version.createdBy} · {new Date(version.createdAt).toLocaleString()}</small></span><span>{formatBytes(version.size)}</span><button className="icon-button bordered" aria-label={`Download version ${version.versionNumber}`} onClick={() => void downloadVersion(version)}><ArrowDownToLine size={14} /></button>{canEdit && document.status !== 'TRASHED' && version.versionNumber !== document.version && <button className="button small" disabled={restoreVersion.isPending} onClick={() => void confirmVersionRestore(version)}>Restore</button>}</li>)}{!versionQuery.data?.length && <li>No earlier versions.</li>}</ol>}
         </section>
-      </aside></div>
+      </aside>
+    </div>
   </div>
 }
 

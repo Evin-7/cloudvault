@@ -224,7 +224,10 @@ public class DocumentResource {
         if (value == null || value.isBlank()) return null;
         try { return UUID.fromString(value); } catch (IllegalArgumentException error) { throw new ApiException(Response.Status.BAD_REQUEST, "The " + label + " identifier is invalid"); }
     }
-    private static boolean safePreviewType(String contentType) { return contentType.equals("application/pdf") || contentType.startsWith("image/") || contentType.equals("text/plain"); }
+    private static boolean safePreviewType(String contentType) {
+        return contentType.equals("application/pdf") || contentType.startsWith("image/")
+                || contentType.equals("text/plain") || contentType.equals("text/csv");
+    }
 
     public record LegalHoldRequest(@NotNull Boolean held) {}
     public record CopyRequest(UUID folderId, @Size(max = 240) String name) {}

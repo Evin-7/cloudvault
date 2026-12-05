@@ -2,6 +2,21 @@ import axios from 'axios'
 import { useAuth } from './auth'
 
 export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api/v1', withCredentials: true, timeout: 30_000 })
+export const AUTH_REQUEST_TIMEOUT_MS = 120_000
+let authWarmup: Promise<void> | null = null
+
+/** Best-effort wake-up for a sleeping API/database while the sign-in form is open. */
+export function prepareAuthService(): Promise<void> {
+  if (authWarmup) return authWarmup
+
+  authWarmup = api.get('/health/ready', { timeout: AUTH_REQUEST_TIMEOUT_MS })
+    .then(() => undefined)
+    .catch(() => undefined)
+    .finally(() => { authWarmup = null })
+
+  return authWarmup
+}
+
 let refreshInFlight: Promise<AuthResponse | null> | null = null
 
 export function refreshSession(): Promise<AuthResponse | null> {

@@ -58,7 +58,7 @@ The setup script creates a local-only `.env`, a bucket-scoped local S3 identity 
 - Frontend: <http://localhost:8081>
 - API: <http://localhost:8080/api/v1>
 - Swagger UI: <http://localhost:8080/q/swagger-ui> (development/test only)
-- Readiness: <http://localhost:8080/q/health/ready>
+- Readiness: <http://localhost:8080/q/ready>
 - Local S3-compatible endpoint: `http://localhost:8333` (loopback only; no admin UI is exposed)
 
 The browser talks to the API through Nginx at `/api`; the API service port is bound to loopback for local inspection. The demo seed runs only with `QUARKUS_PROFILE=dev`.

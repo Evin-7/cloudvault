@@ -5,7 +5,7 @@ import { Toaster } from 'sonner'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useState } from 'react'
 import App from './App'
-import { api } from './api'
+import { api, AUTH_REQUEST_TIMEOUT_MS } from './api'
 import { useAuth } from './auth'
 import { ConfirmationProvider } from './ui/ConfirmationDialog'
 import { useConfirmation } from './ui/useConfirmation'
@@ -53,7 +53,7 @@ describe('CloudVault application entry and authentication', () => {
     await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     expect(await screen.findByText(/could not verify those details/i)).toBeInTheDocument()
     expect(document.querySelector('.form-error')).not.toBeInTheDocument()
-    expect(post).toHaveBeenCalledWith('/auth/login', expect.any(Object))
+    expect(post).toHaveBeenCalledWith('/auth/login', expect.any(Object), { timeout: AUTH_REQUEST_TIMEOUT_MS })
   })
 
   it('shows field validation and keeps submit disabled until the fields are valid', async () => {

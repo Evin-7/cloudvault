@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import { ChevronRight, Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { FormProvider, useForm } from 'react-hook-form'
-import { api, refreshSession, type AuthResponse } from './api'
+import { api, AUTH_REQUEST_TIMEOUT_MS, prepareAuthService, refreshSession, type AuthResponse } from './api'
 import { useAuth } from './auth'
 import { feedback } from './lib/feedback'
 import { BrandLogo } from './ui/BrandLogo'
@@ -50,6 +50,8 @@ function AuthPage({ register = false, onAuthenticated }: { register?: boolean; o
     reValidateMode: 'onChange',
     defaultValues: { organizationName: '', name: '', email: '', password: '' },
   })
+  useEffect(() => { void prepareAuthService() }, [])
+
   async function submit(values: AuthValues) {
     if (submitting.current) return
     submitting.current = true
@@ -57,7 +59,7 @@ function AuthPage({ register = false, onAuthenticated }: { register?: boolean; o
       ? { organizationName: values.organizationName.trim(), name: values.name.trim(), email: values.email.trim(), password: values.password }
       : { email: values.email.trim(), password: values.password }
     try {
-      const { data } = await api.post<AuthResponse>(register ? '/auth/register' : '/auth/login', payload)
+      const { data } = await api.post<AuthResponse>(register ? '/auth/register' : '/auth/login', payload, { timeout: AUTH_REQUEST_TIMEOUT_MS })
       setSession(data); onAuthenticated(); navigate('/dashboard', { replace: true }); feedback.success(register ? 'Workspace created' : 'Welcome back')
     } catch (cause) {
       applyAllowlistedFieldErrors(cause, {

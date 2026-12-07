@@ -183,7 +183,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
       <Link className="brand" to="/dashboard" aria-label="CloudVault dashboard"><BrandLogo size={collapsed && !mobileOpen ? 'compact' : 'sidebar'} /></Link>
       <div className="workspace-switch" aria-label="Current workspace"><span className="workspace-avatar">{initials(user?.organizationName || 'CV')}</span><span className="workspace-meta"><b>{user?.organizationName || 'My workspace'}</b><small>Team workspace</small></span></div>
       <nav className="side-nav" aria-label="Main navigation">
-        {['Workspace', 'Lifecycle', 'Administration', 'Integrations'].map((group) => (
+        {['Workspace', 'Integrations', 'Lifecycle', 'Administration'].map((group) => (
           <div className="nav-group" key={group}>
             <p className="nav-caption">{group}</p>
             {navItems.filter((item) => item.group === group && (item.path !== '/integrations/sap' || user?.role === 'ADMIN' || user?.role === 'MANAGER')).map(({ label, path, icon: Icon }) => {

@@ -144,7 +144,7 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     await page.getByRole('button', { name: 'Restore', exact: true }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click()
     expect((await restoreTrashResponse).ok()).toBeTruthy()
-    await expect(page.getByText('Active', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Document preview' }).getByText('Active', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Move to trash' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Move to trash', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Document preview' }).getByText('In trash', { exact: true })).toBeVisible()

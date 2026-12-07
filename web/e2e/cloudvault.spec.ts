@@ -130,7 +130,7 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
 
     await page.getByRole('button', { name: 'Archive' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Archive', exact: true }).click()
-    await expect(page.getByText('Archived', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Document preview' }).getByText('Archived', { exact: true })).toBeVisible()
     const restoreResponse = page.waitForResponse((response) => response.url().endsWith(`/api/v1/documents/${documentId}/restore`) && response.request().method() === 'POST')
     await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click()

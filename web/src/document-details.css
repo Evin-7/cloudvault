@@ -360,8 +360,8 @@
 }
 
 .tag-input:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--muted);
+  box-shadow: none;
 }
 
 .tag-input.is-invalid {

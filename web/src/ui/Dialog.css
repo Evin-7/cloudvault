@@ -62,7 +62,7 @@
 .cv-field { display: grid; min-width: 0; gap: 6px; color: var(--ink); font-size: var(--text-sm-plus); font-weight: 550; }
 .cv-field > small { color: var(--muted-strong); font-size: var(--text-xs); font-weight: 400; line-height: 1.4; }
 .cv-input { width: 100%; min-width: 0; height: var(--control-height-md); padding: 0 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm-plus); }
-.cv-input:focus { border-color: var(--primary); outline: 2px solid color-mix(in srgb, var(--primary) 16%, transparent); outline-offset: 1px; }
+.cv-input:focus { border-color: var(--muted); outline: none; box-shadow: none; }
 .cv-input[aria-invalid="true"] { border-color: var(--danger); }
 .cv-password-input { position: relative; display: block; min-width: 0; }
 .cv-password-input .cv-input { padding-right: 42px; }

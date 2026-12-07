@@ -24,8 +24,9 @@
 }
 
 .cv-select-trigger:focus-visible {
-  outline: 2px solid var(--primary, #2563eb);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: none;
+  border-color: var(--muted, #64748b);
 }
 
 .cv-select-trigger[aria-invalid="true"] {

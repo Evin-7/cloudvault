@@ -135,11 +135,11 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     await page.getByRole('button', { name: 'Restore', exact: true }).first().click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click()
     expect((await restoreResponse).ok()).toBeTruthy()
-    await expect(page.getByText('Active', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Document preview' }).getByText('Active', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: 'Move to trash' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Move to trash', exact: true }).click()
-    await expect(page.getByText('In trash', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Document preview' }).getByText('In trash', { exact: true })).toBeVisible()
     const restoreTrashResponse = page.waitForResponse((response) => response.url().endsWith(`/api/v1/documents/${documentId}/restore-trash`) && response.request().method() === 'POST')
     await page.getByRole('button', { name: 'Restore', exact: true }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click()
@@ -147,7 +147,7 @@ test('sign in, upload, preview, version, archive, restore, and trash a document'
     await expect(page.getByText('Active', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Move to trash' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Move to trash', exact: true }).click()
-    await expect(page.getByText('In trash', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Document preview' }).getByText('In trash', { exact: true })).toBeVisible()
 
     const purge = await page.request.delete(`${baseURL}/api/v1/documents/${documentId}/purge`, {
       headers: { Authorization: `Bearer ${accessToken}` },

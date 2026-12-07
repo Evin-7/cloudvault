@@ -366,6 +366,16 @@ function DocumentsPage({ collection }: { collection?: string }) {
       }
       return
     }
+    if (action === 'favorite' || action === 'unfavorite') {
+      try {
+        await Promise.all(documents.map((document) => api.post(`/documents/${document.id}/${action}`)))
+        void queryClient.invalidateQueries({ queryKey: ['documents'] })
+        feedback.success(action === 'favorite' ? 'Added to favorites' : 'Removed from favorites')
+      } catch (error) {
+        feedback.error(error, action === 'favorite' ? 'Could not add to favorites' : 'Could not remove from favorites')
+      }
+      return
+    }
     mutation.mutate({ action, ids: documents.map((document) => document.id) })
   }
 

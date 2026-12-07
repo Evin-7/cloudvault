@@ -18,7 +18,7 @@ export function DocumentPreview({ document, onDownload }: DocumentPreviewProps) 
   const [fullscreen, setFullscreen] = useState(false)
   const isImage = document.contentType.startsWith('image/')
   const isPdf = document.contentType === 'application/pdf'
-  const isText = document.contentType === 'text/plain' || document.contentType === 'text/csv'
+  const isText = document.contentType === 'text/plain' || document.contentType === 'text/csv' || document.contentType === 'application/json'
   const enabled = isImage || isPdf || isText
   const preview = useQuery({
     queryKey: ['document-preview', document.id, document.version ?? 1, document.contentType],

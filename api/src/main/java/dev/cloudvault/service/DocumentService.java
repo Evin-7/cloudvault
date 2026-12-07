@@ -11,6 +11,8 @@ import dev.cloudvault.entity.FolderEntity;
 import dev.cloudvault.entity.Organization;
 import dev.cloudvault.entity.RetentionPolicy;
 import dev.cloudvault.entity.StoredDocument;
+import dev.cloudvault.entity.SapImportRecord;
+import dev.cloudvault.entity.SapSyncRun;
 import dev.cloudvault.entity.UserAccount;
 import dev.cloudvault.entity.UserNotification;
 import dev.cloudvault.exception.ApiException;
@@ -60,6 +62,38 @@ public class DocumentService {
         version.sizeBytes = file.size(); version.sha256 = file.sha256(); version.createdBy = owner; version.persist();
         audit.record(organization, owner, owner.fullName, "DOCUMENT_UPLOAD", "DOCUMENT", document.id, document.name, "SUCCESS");
         notify(owner, "Upload complete", document.name + " is ready in your workspace.", "UPLOAD");
+        return DocumentView.from(document);
+    }
+
+    @Transactional
+    public DocumentView saveSapImport(UUID documentId, Organization organization, UserAccount owner, UploadMetadata file,
+                                      String description, String objectKey, UUID sapImportId, UUID syncRunId, String displayName) {
+        ensureStorageCapacity(organization.id, file.size());
+        SapImportRecord source = SapImportRecord.find("id = ?1 and organizationId = ?2", sapImportId, organization.id).firstResult();
+        if (source == null || !"IMPORTING".equals(source.status)) {
+            throw new ApiException(Response.Status.CONFLICT, "This SAP import is no longer available. Refresh and retry.");
+        }
+        Instant now = Instant.now();
+        StoredDocument document = new StoredDocument(); document.id = documentId; document.organization = organization;
+        document.owner = owner; document.name = file.fileName(); document.description = cleanDescription(description);
+        document.contentType = file.contentType(); document.sizeBytes = file.size(); document.sha256 = file.sha256();
+        document.objectKey = objectKey; document.status = DocumentStatus.ACTIVE.name(); document.category = categoryFor(organization.id, "General");
+        document.folder = null; document.createdAt = now; document.updatedAt = now;
+        document.tags = normalizeTags(List.of("sap", source.documentType.toLowerCase(java.util.Locale.ROOT)));
+        document.retentionUntil = retentionDate(organization.id, document.category, now); document.persist();
+        DocumentVersion version = new DocumentVersion(); version.id = UUID.randomUUID(); version.organization = organization;
+        version.document = document; version.versionNumber = 1; version.objectKey = objectKey; version.name = file.fileName();
+        version.contentType = file.contentType(); version.sizeBytes = file.size(); version.sha256 = file.sha256(); version.createdBy = owner; version.persist();
+        source.document = document; source.status = "IMPORTED"; source.lastSyncedAt = now; source.lastError = null;
+        SapSyncRun run = SapSyncRun.find("id = ?1 and organizationId = ?2", syncRunId, organization.id).firstResult();
+        if (run == null || !"RUNNING".equals(run.status)) {
+            throw new ApiException(Response.Status.CONFLICT, "The SAP synchronization record is no longer available. Refresh and retry.");
+        }
+        run.status = "IMPORTED"; run.cloudvaultDocument = document; run.displayName = displayName;
+        run.completedAt = now; run.errorMessage = null;
+        audit.record(organization, owner, owner.fullName, "DOCUMENT_IMPORTED_FROM_SAP", "DOCUMENT", document.id, document.name, "SUCCESS");
+        audit.record(organization, owner, owner.fullName, "SAP_DOCUMENT_IMPORT_COMPLETED", "SAP_IMPORT", source.id, source.externalId, "SUCCESS");
+        notify(owner, "SAP import complete", document.name + " is ready in your workspace.", "SAP_IMPORT");
         return DocumentView.from(document);
     }
 

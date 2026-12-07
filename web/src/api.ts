@@ -64,6 +64,21 @@ export type Notification = { id: string; title: string; body: string; type: stri
 export type NotificationPage = { page: Page<Notification>; unreadCount: number }
 export type WorkspaceSettings = { organizationName: string; theme: 'LIGHT' | 'DARK'; storageLimitBytes: number; notificationsEnabled: boolean }
 export type WorkspaceSummary = { storageUsedBytes: number; storageLimitBytes: number; trashCount: number; theme: 'LIGHT' | 'DARK' }
+export type SapConnection = {
+  mode: 'DEMO' | 'SAP_API_HUB' | 'S4HANA'; endpoint?: string; authType: 'NONE' | 'API_KEY' | 'BASIC' | 'OAUTH_CLIENT_CREDENTIALS'
+  credentialsConfigured: boolean; status: string; lastTestedAt?: string; lastError?: string
+}
+export type SapDocumentType = { type: 'PURCHASE_ORDERS' | 'SUPPLIER_INVOICES' | 'BUSINESS_PARTNERS'; label: string; api: string }
+export type SapOverview = { connection: SapConnection; documentTypes: SapDocumentType[] }
+export type SapBusinessRecord = {
+  type: string; externalId: string; displayName: string; createdAt?: string; fields: Record<string, unknown>
+  imported: boolean; cloudvaultDocumentId?: string; documentStatus?: string
+}
+export type SapBusinessPage = { items: SapBusinessRecord[]; nextCursor?: string; total: number }
+export type SapSyncHistory = {
+  id: string; type: string; externalId?: string; displayName?: string; status: 'RUNNING' | 'IMPORTED' | 'SKIPPED' | 'FAILED'
+  documentId?: string; startedAt: string; completedAt?: string; errorMessage?: string
+}
 export const formatBytes = (value: number) => {
   if (!value) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']

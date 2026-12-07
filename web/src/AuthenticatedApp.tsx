@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
-import { Archive, ArrowDownToLine, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Command, Copy, File, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
+import { Archive, ArrowDownToLine, Bell, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Clock3, Command, Copy, File, FileArchive, FileCheck2, FileImage, FileText, Folder, FolderPlus, HardDrive, Home, LayoutGrid, Link2, ListFilter, MoreHorizontal, PanelLeftClose, Search, Settings, ShieldCheck, Star, Trash2, Upload, Users, X } from 'lucide-react'
 import { api, formatBytes, initials, type Dashboard, type DocumentItem, type Folder as FolderRecord, type NotificationPage, type Page, type VersionItem, type WorkspaceSummary } from './api'
 import { useAuth } from './auth'
 import { feedback } from './lib/feedback'
@@ -31,6 +31,7 @@ import { BrandLogo } from './ui/BrandLogo'
 import { EmptyState, type EmptyStateProps } from './ui/EmptyState'
 import SettingsPage from './SettingsPage'
 import { applyPersonalThemePreference, getPersonalThemePreference } from './themePreference'
+import { SapIntegrationPage } from './SapIntegrationPage'
 import './document-form.css'
 import './document-details.css'
 
@@ -47,6 +48,7 @@ const navItems = [
   { label: 'Audit trail', path: '/activity', icon: ShieldCheck, group: 'Administration' },
   { label: 'Retention', path: '/retention', icon: Clock3, group: 'Administration' },
   { label: 'Settings', path: '/settings', icon: Settings, group: 'Administration' },
+  { label: 'SAP Integration', path: '/integrations/sap', icon: Link2, group: 'Integrations' },
 ]
 
 function getCurrentNavPath(pathname: string, search: string) {
@@ -110,6 +112,7 @@ export default function AuthenticatedApp() {
       <Route path="retention" element={<RequireRoles roles={['ADMIN', 'MANAGER']}><RetentionPage /></RequireRoles>} />
       <Route path="profile" element={<SettingsRoute />} />
       <Route path="settings" element={<SettingsRoute />} />
+      <Route path="integrations/sap" element={<RequireRoles roles={['ADMIN', 'MANAGER']}><SapIntegrationPage /></RequireRoles>} />
       <Route path="unauthorized" element={<UnauthorizedPage />} />
       <Route path="*" element={<NotFound />} />
     </Route>
@@ -180,10 +183,10 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
       <Link className="brand" to="/dashboard" aria-label="CloudVault dashboard"><BrandLogo size={collapsed && !mobileOpen ? 'compact' : 'sidebar'} /></Link>
       <div className="workspace-switch" aria-label="Current workspace"><span className="workspace-avatar">{initials(user?.organizationName || 'CV')}</span><span className="workspace-meta"><b>{user?.organizationName || 'My workspace'}</b><small>Team workspace</small></span></div>
       <nav className="side-nav" aria-label="Main navigation">
-        {['Workspace', 'Lifecycle', 'Administration'].map((group) => (
+        {['Workspace', 'Lifecycle', 'Administration', 'Integrations'].map((group) => (
           <div className="nav-group" key={group}>
             <p className="nav-caption">{group}</p>
-            {navItems.filter((item) => item.group === group).map(({ label, path, icon: Icon }) => {
+            {navItems.filter((item) => item.group === group && (item.path !== '/integrations/sap' || user?.role === 'ADMIN' || user?.role === 'MANAGER')).map(({ label, path, icon: Icon }) => {
               const active = path === currentNavPath
               return <Link key={path} to={path} title={collapsed ? label : undefined} onClick={() => { setMobileOpen(false); setActiveHeaderPopover(null) }} className={`nav-link ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
                 <Icon size={17} strokeWidth={1.8} /><span>{label}</span>

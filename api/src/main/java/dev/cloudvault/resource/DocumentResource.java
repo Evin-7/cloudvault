@@ -226,7 +226,7 @@ public class DocumentResource {
     }
     private static boolean safePreviewType(String contentType) {
         return contentType.equals("application/pdf") || contentType.startsWith("image/")
-                || contentType.equals("text/plain") || contentType.equals("text/csv");
+                || contentType.equals("text/plain") || contentType.equals("text/csv") || contentType.equals("application/json");
     }
 
     public record LegalHoldRequest(@NotNull Boolean held) {}

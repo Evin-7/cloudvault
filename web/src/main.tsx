@@ -4,7 +4,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import axios from 'axios'
 import { BrowserRouter } from 'react-router-dom'
 import { feedback } from './lib/feedback'
-import './fonts.css'
+import '@fontsource-variable/noto-sans/wght.css'
 import './index.css'
 import './loading.css'
 import './brand-logo.css'

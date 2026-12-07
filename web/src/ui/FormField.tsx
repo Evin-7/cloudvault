@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { useFormContext, type FieldValues, type Path } from 'react-hook-form'
+import { tx } from '../i18n'
 import './FormField.css'
 
 type FieldAccess = {
@@ -34,7 +35,7 @@ export function FormField({ name, label, description, className, children }: For
   const { formState: { errors }, getFieldState } = useFormContext<FieldValues>()
   const error = readFieldError(errors, name)
   const fieldState = getFieldState(name as Path<FieldValues>)
-  const visibleError = error && (fieldState.isDirty || fieldState.isTouched || error.type === 'server') ? error.message : undefined
+  const visibleError = error && (fieldState.isDirty || fieldState.isTouched || error.type === 'server') ? tx(error.message) : undefined
   const descriptionId = description ? `${id}-description` : undefined
   const errorId = visibleError ? `${id}-error` : undefined
   const describedBy = [descriptionId, errorId].filter(Boolean).join(' ') || undefined

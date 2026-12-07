@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { tx } from '../i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
@@ -38,9 +39,9 @@ export function FolderCreateDialog({ open, onOpenChange }: { open: boolean; onOp
       void queryClient.invalidateQueries({ queryKey: ['folders'] })
       form.reset({ name: '', parentId: '__root__' })
       onOpenChange(false)
-      feedback.success('Folder created')
+      feedback.success(tx("Folder created"))
     },
-    onError: (error) => feedback.error(error, 'Folder could not be created'),
+    onError: (error) => feedback.error(error, tx("Folder could not be created")),
   })
 
   async function submit(values: FolderValues) {
@@ -63,17 +64,17 @@ export function FolderCreateDialog({ open, onOpenChange }: { open: boolean; onOp
   }
 
   const isPending = create.isPending || form.formState.isSubmitting
-  return <Dialog open={open} onOpenChange={(nextOpen) => { if (!isPending) onOpenChange(nextOpen) }} preventClose={isPending} title="Create folder" description="Add a folder to organize workspace documents." size="md">
+  return <Dialog open={open} onOpenChange={(nextOpen) => { if (!isPending) onOpenChange(nextOpen) }} preventClose={isPending} title={tx("Create folder")} description={tx("Add a folder to organize workspace documents.")} size="md">
     <FormProvider {...form}><form className="cv-dialog-form" noValidate onSubmit={form.handleSubmit(submit)}>
-      <FormField name="name" label="New folder name">{({ id, invalid, describedBy }) => <Input id={id} {...form.register('name')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoFocus required maxLength={140} />}</FormField>
-      <FormField name="parentId" label="Parent folder" description={folders.isLoading ? 'Loading folders…' : undefined}>{({ id, invalid, describedBy }) => <Controller control={form.control} name="parentId" render={({ field }) => <Select id={id} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} aria-invalid={invalid || undefined} aria-describedby={describedBy} placeholder="Top level" options={[
-        { value: '__root__', label: 'Top level' },
+      <FormField name="name" label={tx("New folder name")}>{({ id, invalid, describedBy }) => <Input id={id} {...form.register('name')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoFocus required maxLength={140} />}</FormField>
+      <FormField name="parentId" label={tx("Parent folder")} description={folders.isLoading ? 'Loading folders…' : undefined}>{({ id, invalid, describedBy }) => <Controller control={form.control} name="parentId" render={({ field }) => <Select id={id} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} aria-invalid={invalid || undefined} aria-describedby={describedBy} placeholder={tx("Top level")} options={[
+        { value: '__root__', label: tx("Top level") },
         ...(folders.data?.items ?? []).map((folder) => ({ value: folder.id, label: folder.name })),
       ]} />} />}
       </FormField>
       <footer className="cv-dialog__footer">
-        <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" loading={isPending} loadingLabel="Creating folder" disabled={!isValid || !folderName.trim() || isPending}>Create folder</Button>
+        <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>{tx("Cancel")}</Button>
+        <Button type="submit" loading={isPending} loadingLabel="Creating folder" disabled={!isValid || !folderName.trim() || isPending}>{tx("Create folder")}</Button>
       </footer>
     </form></FormProvider>
   </Dialog>

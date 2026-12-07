@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { tx } from './i18n'
 import { useQuery } from '@tanstack/react-query'
 import { Expand, FileCheck2, FileImage, FileText, Minimize2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import { api, type DocumentItem } from './api'
@@ -61,33 +62,33 @@ export function DocumentPreview({ document, onDownload }: DocumentPreviewProps) 
 
   const PreviewIcon = isImage ? FileImage : isPdf ? FileCheck2 : FileText
   const failed = preview.isError || imageFailed
-  return <section className="panel document-preview-card" ref={panelRef} aria-label="Document preview">
+  return <section className="panel document-preview-card" ref={panelRef} aria-label={tx("Document preview")}>
     <header className="document-preview-heading">
       <span className={`file-type-icon ${isImage ? 'image' : isPdf ? 'pdf' : ''}`}><PreviewIcon size={18} /></span>
-      <div className="document-preview-heading__text"><b>Preview</b><small>{document.contentType}</small></div>
+      <div className="document-preview-heading__text"><b>{tx("Preview")}</b><small>{document.contentType}</small></div>
       <StatusBadge status={document.status} />
       <div className="preview-tools">
         {isImage && <>
-          <button type="button" className="detail-tool-button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))}><ZoomOut size={16} /></button>
-          <button type="button" className="detail-tool-button preview-zoom-reset" aria-label="Reset zoom" title="Reset zoom" onClick={() => setZoom(1)}><RotateCcw size={15} /><span>{Math.round(zoom * 100)}%</span></button>
-          <button type="button" className="detail-tool-button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, value + 0.25))}><ZoomIn size={16} /></button>
+          <button type="button" className="detail-tool-button" aria-label={tx("Zoom out")} title={tx("Zoom out")} disabled={zoom <= 0.5} onClick={() => setZoom((value) => Math.max(0.5, value - 0.25))}><ZoomOut size={16} /></button>
+          <button type="button" className="detail-tool-button preview-zoom-reset" aria-label={tx("Reset zoom")} title={tx("Reset zoom")} onClick={() => setZoom(1)}><RotateCcw size={15} /><span>{Math.round(zoom * 100)}%</span></button>
+          <button type="button" className="detail-tool-button" aria-label={tx("Zoom in")} title={tx("Zoom in")} disabled={zoom >= 3} onClick={() => setZoom((value) => Math.min(3, value + 0.25))}><ZoomIn size={16} /></button>
         </>}
         <button type="button" className="detail-tool-button" aria-label={fullscreen ? 'Exit fullscreen' : 'View fullscreen'} title={fullscreen ? 'Exit fullscreen' : 'View fullscreen'} onClick={() => void toggleFullscreen()}>{fullscreen ? <Minimize2 size={16} /> : <Expand size={16} />}</button>
       </div>
     </header>
     {!enabled ? <div className="detail-preview-stage detail-preview-message">
       <FileText size={30} />
-      <b>Preview unavailable for this file type</b>
-      <span>Download the original file to open it.</span>
-      <button className="button primary" onClick={onDownload}>Download file</button>
+      <b>{tx("Preview unavailable for this file type")}</b>
+      <span>{tx("Download the original file to open it.")}</span>
+      <button className="button primary" onClick={onDownload}>{tx("Download file")}</button>
     </div> : preview.isLoading || (!previewUrl && !failed) ? <div className="detail-preview-stage detail-preview-loading" aria-live="polite">
       <div className="preview-skeleton" aria-hidden="true"><span /><span /><span /></div>
-      <LoadingState label="Preparing secure preview" size={20} />
+      <LoadingState label={tx("Preparing secure preview")} size={20} />
     </div> : failed ? <div className="detail-preview-stage detail-preview-message" role="alert">
       <FileText size={30} />
-      <b>We couldn’t display this file</b>
-      <span>The secure preview request may have expired or the file may be unavailable. Retry to fetch a fresh preview.</span>
-      <button type="button" className="button secondary" onClick={retry} disabled={preview.isFetching}>{preview.isFetching ? 'Retrying…' : 'Retry preview'}</button>
+      <b>{tx("We couldn’t display this file")}</b>
+      <span>{tx("The secure preview request may have expired or the file may be unavailable. Retry to fetch a fresh preview.")}</span>
+      <button type="button" className="button secondary" onClick={retry} disabled={preview.isFetching}>{preview.isFetching ? 'Retrying…' : tx("Retry preview")}</button>
     </div> : <div className={`detail-preview-stage ${isImage ? 'is-image' : ''}`}>
       {isImage ? <img
         className="detail-preview-image"

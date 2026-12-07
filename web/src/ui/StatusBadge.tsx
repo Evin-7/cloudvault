@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
+import { tx } from '../i18n'
 
 export type StatusKind = 'active' | 'archived' | 'trashed' | 'pending' | 'processing' | 'failed' | 'completed' | 'draft' | 'inactive'
 const labels: Record<StatusKind, string> = {
@@ -9,5 +10,6 @@ const labels: Record<StatusKind, string> = {
 
 export function StatusBadge({ status, children, className }: { status: StatusKind | Uppercase<StatusKind>; children?: ReactNode; className?: string }) {
   const kind = status.toLowerCase() as StatusKind
-  return <span className={clsx('status-pill', kind, className)}><i aria-hidden="true" />{children ?? labels[kind]}</span>
+  const label = typeof children === 'string' ? tx(labels[kind]) : children ?? tx(labels[kind])
+  return <span className={clsx('status-pill', kind, className)}><i aria-hidden="true" />{label}</span>
 }

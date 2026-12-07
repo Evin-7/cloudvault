@@ -1,4 +1,5 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { tx } from '../i18n'
 import { X } from 'lucide-react'
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
@@ -42,7 +43,7 @@ export function Dialog({
             </div>
           </div>
           <DialogPrimitive.Close asChild>
-            <button type="button" className="cv-dialog__close" aria-label="Close dialog" disabled={preventClose}><X size={17} aria-hidden="true" /></button>
+            <button type="button" className="cv-dialog__close" aria-label={tx("Close dialog")} disabled={preventClose}><X size={17} aria-hidden="true" /></button>
           </DialogPrimitive.Close>
         </header>
         {children}

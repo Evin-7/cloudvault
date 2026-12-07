@@ -1,4 +1,5 @@
 import './BrandLogo.css'
+import { tx } from '../i18n'
 
 export type BrandLogoSize = 'sidebar' | 'auth' | 'mobile' | 'compact'
 
@@ -21,7 +22,7 @@ export function BrandLogo({ size = 'sidebar', tagline = false, onDark = false, c
       {size !== 'compact' && (
         <span className="brand-logo-lockup__label">
           <span className="brand-logo-lockup__wordmark"><span>Cloud</span><span>Vault</span></span>
-          {tagline && <span className="brand-logo-lockup__tagline">DOCUMENT WORKSPACE</span>}
+          {tagline && <span className="brand-logo-lockup__tagline">{tx("DOCUMENT WORKSPACE")}</span>}
         </span>
       )}
     </span>

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import { X } from 'lucide-react'
+import { tx } from '../i18n'
 
 type TagInputProps = {
   id: string
@@ -35,13 +36,13 @@ export function TagInput({ id, value, onChange, onBlur, disabled, invalid, descr
   return <div className={`tag-input ${invalid ? 'is-invalid' : ''}`}>
     {value.map((tag, index) => <span className="tag-chip" key={`${tag}-${index}`}>
       <span>{tag}</span>
-      {!disabled && <button type="button" aria-label={`Remove ${tag}`} onClick={() => onChange(value.filter((_, current) => current !== index))}><X size={13} /></button>}
+      {!disabled && <button type="button" aria-label={tx('Remove {{tag}}', { tag })} onClick={() => onChange(value.filter((_, current) => current !== index))}><X size={13} /></button>}
     </span>)}
     <input
       id={id}
       value={draft}
       disabled={disabled}
-      placeholder={value.length ? '' : 'Add a tag'}
+      placeholder={value.length ? '' : tx('Add a tag')}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       onChange={(event) => setDraft(event.target.value)}

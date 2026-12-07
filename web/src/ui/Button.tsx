@@ -1,6 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { clsx } from 'clsx'
+import { tx } from '../i18n'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive'
 export type ButtonSize = 'sm' | 'md' | 'lg'
@@ -31,6 +32,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     aria-busy={loading || undefined}
   >
     {loading && <LoaderCircle className="spin size-4 shrink-0" aria-hidden="true" />}
-    <span className="ui-button__content">{loading && loadingLabel ? loadingLabel : children}</span>
+    <span className="ui-button__content">{loading && loadingLabel ? tx(loadingLabel) : children}</span>
   </button>
 })

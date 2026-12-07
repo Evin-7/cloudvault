@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { tx } from '../i18n'
 import { AlertTriangle, Info } from 'lucide-react'
 import { ConfirmationContext, type ConfirmationOptions } from './confirmationContext'
 import { Button } from './Button'
@@ -67,7 +68,7 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
     {children}
     <Dialog open={Boolean(pending)} onOpenChange={(open) => { if (!open) finish(false) }} title={pending?.title ?? ''} description={pending?.description} headingIcon={hasIcon ? <span className={`cv-confirmation-icon is-${variant}`} aria-hidden="true">{contextualIcon}</span> : undefined} size="sm" alertDialog preventClose={submitting} className={`cv-confirmation-dialog is-${variant}${hasIcon ? ' has-context-icon' : ''}`}>
       <footer className="cv-dialog__footer cv-confirmation-footer">
-        <Button variant="secondary" size="md" disabled={submitting} onClick={() => finish(false)}>{pending?.cancelLabel || 'Cancel'}</Button>
+        <Button variant="secondary" size="md" disabled={submitting} onClick={() => finish(false)}>{pending?.cancelLabel || tx("Cancel")}</Button>
         <Button variant={variant === 'danger' ? 'destructive' : 'primary'} size="md" autoFocus disabled={pending?.disabled} loading={submitting} onClick={() => void accept()}>{pending?.confirmLabel || 'Continue'}</Button>
       </footer>
     </Dialog>

@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { tx } from './i18n'
+import { currentLanguage, formatNumber } from './i18n'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Dashboard } from './api'
@@ -26,7 +28,7 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
     const firstMonth = new Date(today.getFullYear(), today.getMonth() - months + 1, 1)
     return Array.from({ length: months }, (_, index) => {
       const date = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + index, 1)
-      const label = date.toLocaleString('en-US', { month: 'short' })
+      const label = new Intl.DateTimeFormat(currentLanguage(), { month: 'short' }).format(date)
       return { month: label, count: data?.monthlyUploads.find((item) => item.month === label)?.count ?? 0 }
     })
   }, [data, months, today])
@@ -40,10 +42,10 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
 
   return <div className="dashboard-grid">
     <section className="panel chart-panel">
-      <div className="panel-heading chart-panel-heading"><div><h2>Document activity</h2><p>Uploads over the last {months} months</p></div>
-        <Select className="select-button chart-range-select" aria-label="Chart date range" value={String(months)} onValueChange={(value) => onMonthsChange(Number(value))} options={[{ value: '3', label: 'Last 3 months' }, { value: '6', label: 'Last 6 months' }, { value: '12', label: 'Last 12 months' }]} />
+      <div className="panel-heading chart-panel-heading"><div><h2>{tx("Document activity")}</h2><p>{tx("Uploads over the last")}{" "}{months}{" "}{tx("months")}</p></div>
+        <Select className="select-button chart-range-select" aria-label={tx("Chart date range")} value={String(months)} onValueChange={(value) => onMonthsChange(Number(value))} options={[{ value: '3', label: tx("Last 3 months") }, { value: '6', label: tx("Last 6 months") }, { value: '12', label: tx("Last 12 months") }]} />
       </div>
-      {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : <div className="chart-area">
+      {loading ? <LoadingState className="loading-state-chart-content" label={tx("Loading chart")} /> : <div className="chart-area">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={activity} margin={{ top: 12, right: 12, left: 0, bottom: 8 }}>
             <defs><linearGradient id="uploadGradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--primary)" stopOpacity={.22} /><stop offset="95%" stopColor="var(--primary)" stopOpacity={0} /></linearGradient></defs>
@@ -56,8 +58,8 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
       </div>}
     </section>
     <section className="panel breakdown-panel">
-      <div className="panel-heading"><div><h2>By category</h2><p>Document distribution</p></div><Link className="text-link" to="/documents">Browse</Link></div>
-      {loading ? <LoadingState className="loading-state-chart-content" label="Loading chart" /> : <>
+      <div className="panel-heading"><div><h2>{tx("By category")}</h2><p>{tx("Document distribution")}</p></div><Link className="text-link" to="/documents">{tx("Browse")}</Link></div>
+      {loading ? <LoadingState className="loading-state-chart-content" label={tx("Loading chart")} /> : <>
         <div className="donut-wrap">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
@@ -67,9 +69,9 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
               {hasCategoryData && <Tooltip contentStyle={tooltipStyle} labelStyle={{ color: 'var(--ink)' }} itemStyle={{ color: 'var(--muted-strong)' }} />}
             </PieChart>
           </ResponsiveContainer>
-          <div className="donut-label"><strong>{totalDocuments.toLocaleString('en-US')}</strong><span>{totalDocuments === 1 ? 'file' : 'files'}</span></div>
+          <div className="donut-label"><strong>{formatNumber(totalDocuments)}</strong><span>{tx(totalDocuments === 1 ? 'file' : 'files')}</span></div>
         </div>
-        {hasCategoryData ? <div className="legend-list">{categoryCounts.map((category, index) => <Link to={`/documents?category=${encodeURIComponent(category.name)}`} key={category.name} title={category.name}><i style={{ backgroundColor: categoryColors[index % categoryColors.length] }} /><span>{category.name}</span><b>{category.count.toLocaleString('en-US')}</b></Link>)}</div> : <p className="empty-inline donut-empty">No documents yet</p>}
+        {hasCategoryData ? <div className="legend-list">{categoryCounts.map((category, index) => <Link to={`/documents?category=${encodeURIComponent(category.name)}`} key={category.name} title={category.name}><i style={{ backgroundColor: categoryColors[index % categoryColors.length] }} /><span>{category.name}</span><b>{formatNumber(category.count)}</b></Link>)}</div> : <p className="empty-inline donut-empty">{tx("No documents yet")}</p>}
       </>}
     </section>
   </div>

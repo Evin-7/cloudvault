@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { formatCount, tx } from '../i18n'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { FileText, Upload, X } from 'lucide-react'
@@ -57,22 +58,22 @@ export function UploadFilesDialog({
   }
 
   const busy = form.formState.isSubmitting
-  return <Dialog open={open} onOpenChange={(nextOpen) => { if (!busy) onOpenChange(nextOpen) }} preventClose={busy} title="Upload documents" description="Choose files to add to the workspace." size="md">
+  return <Dialog open={open} onOpenChange={(nextOpen) => { if (!busy) onOpenChange(nextOpen) }} preventClose={busy} title={tx("Upload documents")} description={tx("Choose files to add to the workspace.")} size="md">
     <FormProvider {...form}><form className="cv-dialog-form" noValidate onSubmit={form.handleSubmit(submit)}>
-      <FormField name="files" label="Files to upload" description="Choose up to 20 files. Each can be up to 25 MB. Supported: PDF, PNG, JPG, GIF, WebP, TXT, MD, CSV, LOG, DOCX, XLSX and PPTX.">{({ id, invalid, describedBy }) => (
+      <FormField name="files" label={tx("Files to upload")} description={tx("Choose up to 20 files. Each can be up to 25 MB. Supported: PDF, PNG, JPG, GIF, WebP, TXT, MD, CSV, LOG, DOCX, XLSX and PPTX.")}>{({ id, invalid, describedBy }) => (
         <Controller control={form.control} name="files" render={({ field }) => (
           <>
             <input ref={(element) => { field.ref(element); input.current = element }} id={id} className="sr-only" type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.md,.csv,.log,.docx,.xlsx,.pptx" multiple required onBlur={field.onBlur} onChange={(event) => { field.onChange(Array.from(event.target.files ?? [])); form.clearErrors('files'); event.target.value = '' }} aria-invalid={invalid || exceedsAvailable || undefined} aria-describedby={[describedBy, exceedsAvailable ? 'upload-quota-error' : undefined].filter(Boolean).join(' ') || undefined} />
             <div className="cv-upload-picker">
               <span className="cv-upload-picker__icon"><Upload size={18} aria-hidden="true" /></span>
-              <div><strong>Select files from your device</strong><small>Up to 20 files · 25 MB each</small></div>
-              <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>Browse files</Button>
+              <div><strong>{tx("Select files from your device")}</strong><small>{tx("Up to 20 files · 25 MB each")}</small></div>
+              <Button type="button" variant="secondary" disabled={busy} onClick={() => input.current?.click()}>{tx("Browse files")}</Button>
             </div>
-            {exceedsAvailable && <p id="upload-quota-error" className="cv-form-field__error" role="alert">Selected files exceed the available workspace storage. Remove one or more files to continue.</p>}
+            {exceedsAvailable && <p id="upload-quota-error" className="cv-form-field__error" role="alert">{tx("Selected files exceed the available workspace storage. Remove one or more files to continue.")}</p>}
           </>
         )} />
       )}</FormField>
-      {files.length > 0 && <ul className="cv-upload-files" aria-label="Files to upload">
+      {files.length > 0 && <ul className="cv-upload-files" aria-label={tx("Files to upload")}>
         {files.map((file, index) => <li key={`${file.name}-${file.lastModified}-${index}`}>
           <FileText size={16} aria-hidden="true" />
           <span><strong>{file.name}</strong><small>{formatBytes(file.size)}</small></span>
@@ -80,8 +81,8 @@ export function UploadFilesDialog({
         </li>)}
       </ul>}
       <footer className="cv-dialog__footer">
-        <Button type="button" variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" loading={busy} loadingLabel="Uploading files" disabled={!form.formState.isValid || busy || exceedsAvailable}>Upload {files.length ? `${files.length} file${files.length === 1 ? '' : 's'}` : 'files'}</Button>
+        <Button type="button" variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>{tx("Cancel")}</Button>
+        <Button type="submit" loading={busy} loadingLabel="Uploading files" disabled={!form.formState.isValid || busy || exceedsAvailable}>{tx("Upload")}{" "}{formatCount(files.length, 'file', 'files')}</Button>
       </footer>
     </form></FormProvider>
   </Dialog>

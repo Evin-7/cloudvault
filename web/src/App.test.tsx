@@ -9,16 +9,18 @@ import { api, AUTH_REQUEST_TIMEOUT_MS } from './api'
 import { useAuth } from './auth'
 import { ConfirmationProvider } from './ui/ConfirmationDialog'
 import { useConfirmation } from './ui/useConfirmation'
+import { setLanguage } from './i18n'
 
 function renderApp(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><App /></MemoryRouter><Toaster position="bottom-right" /></QueryClientProvider>)
 }
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   useAuth.getState().clear()
   vi.restoreAllMocks()
+  await setLanguage('en')
 })
 
 describe('CloudVault application entry and authentication', () => {
@@ -73,6 +75,19 @@ describe('CloudVault application entry and authentication', () => {
     await waitFor(() => expect(submit).toBeEnabled())
     expect(document.querySelector('.form-error')).not.toBeInTheDocument()
     expect(document.querySelector('.cv-form-field__error')).not.toBeInTheDocument()
+  })
+
+  it('switches the sign-in page language without losing entered values', async () => {
+    vi.spyOn(api, 'post').mockReturnValue(new Promise(() => {}) as never)
+    renderApp('/login')
+    await screen.findByRole('heading', { name: 'Sign in' })
+    fireEvent.change(screen.getByLabelText('Work email'), { target: { value: 'person@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Nederlands' }))
+
+    expect(await screen.findByRole('heading', { name: 'Aanmelden' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Zakelijk e-mailadres')).toHaveValue('person@example.test')
+    expect(document.documentElement.lang).toBe('nl')
   })
 })
 

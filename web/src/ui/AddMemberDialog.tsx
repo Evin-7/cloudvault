@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { tx } from '../i18n'
 import { useEffect, useRef } from 'react'
 import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { Button } from './Button'
@@ -68,15 +69,15 @@ export function AddMemberDialog({
   }
 
   const isPending = pending || form.formState.isSubmitting
-  return <Dialog open={open} onOpenChange={onOpenChange} preventClose={isPending} title="Add member" description="Create an account for a workspace member." size="md" className="cv-member-dialog">
+  return <Dialog open={open} onOpenChange={onOpenChange} preventClose={isPending} title={tx("Add member")} description={tx("Create an account for a workspace member.")} size="md" className="cv-member-dialog">
     <FormProvider {...form}><form className="cv-dialog-form" noValidate onSubmit={form.handleSubmit(submit)}>
-      <FormField name="name" label="Full name">{({ id, invalid, describedBy }) => <Input id={id} {...form.register('name')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoComplete="name" autoFocus required maxLength={120} />}</FormField>
-      <FormField name="email" label="Work email">{({ id, invalid, describedBy }) => <Input id={id} {...form.register('email')} aria-invalid={invalid || undefined} aria-describedby={describedBy} type="email" autoComplete="email" required maxLength={254} />}</FormField>
-      <FormField name="temporaryPassword" label="Temporary password" description="Use at least 12 characters and no more than 72 UTF-8 bytes, then share it securely.">{({ id, invalid, describedBy }) => <PasswordInput id={id} {...form.register('temporaryPassword')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoComplete="new-password" required />}</FormField>
-      <FormField name="role" label="New member role">{({ id, invalid, describedBy }) => <Controller control={form.control} name="role" render={({ field }) => <Select id={id} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} required aria-invalid={invalid || undefined} aria-describedby={describedBy} options={memberRoles.map((item) => ({ ...item, disabled: item.value === 'ADMIN' && !isAdmin }))} />} />}</FormField>
+      <FormField name="name" label={tx("Full name")}>{({ id, invalid, describedBy }) => <Input id={id} {...form.register('name')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoComplete="name" autoFocus required maxLength={120} />}</FormField>
+      <FormField name="email" label={tx("Work email")}>{({ id, invalid, describedBy }) => <Input id={id} {...form.register('email')} aria-invalid={invalid || undefined} aria-describedby={describedBy} type="email" autoComplete="email" required maxLength={254} />}</FormField>
+      <FormField name="temporaryPassword" label={tx("Temporary password")} description={tx("Use at least 12 characters and no more than 72 UTF-8 bytes, then share it securely.")}>{({ id, invalid, describedBy }) => <PasswordInput id={id} {...form.register('temporaryPassword')} aria-invalid={invalid || undefined} aria-describedby={describedBy} autoComplete="new-password" required />}</FormField>
+      <FormField name="role" label={tx("New member role")}>{({ id, invalid, describedBy }) => <Controller control={form.control} name="role" render={({ field }) => <Select id={id} name={field.name} value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} required aria-invalid={invalid || undefined} aria-describedby={describedBy} options={memberRoles.map((item) => ({ ...item, label: tx(item.label), disabled: item.value === 'ADMIN' && !isAdmin }))} />} />}</FormField>
       <footer className="cv-dialog__footer">
-        <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>Cancel</Button>
-        <Button type="submit" loading={isPending} loadingLabel="Adding member" disabled={!form.formState.isValid || isPending}>Add member</Button>
+        <Button type="button" variant="secondary" disabled={isPending} onClick={() => onOpenChange(false)}>{tx("Cancel")}</Button>
+        <Button type="submit" loading={isPending} loadingLabel="Adding member" disabled={!form.formState.isValid || isPending}>{tx("Add member")}</Button>
       </footer>
     </form></FormProvider>
   </Dialog>

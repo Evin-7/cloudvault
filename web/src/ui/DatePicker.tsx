@@ -1,10 +1,11 @@
 import { useState, type HTMLAttributes } from 'react'
+import { currentLanguage, formatDate, tx } from '../i18n'
+import { useTranslation } from 'react-i18next'
 import * as Popover from '@radix-ui/react-popover'
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react'
 import { DayPicker } from '@daypicker/react'
 import './DatePicker.css'
 
-const MONTHS = Array.from({ length: 12 }, (_, month) => new Date(2024, month, 1).toLocaleString('en-US', { month: 'long' }))
 const MIN_YEAR = 1900
 const MAX_YEAR = 2100
 
@@ -26,7 +27,7 @@ function toDateValue(date?: Date): string {
 
 function formatDisplayDate(date?: Date): string {
   if (!date) return ''
-  return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`
+  return formatDate(date, { day: '2-digit', month: '2-digit', year: 'numeric' })
 }
 
 function firstOfMonth(date: Date): Date {
@@ -53,6 +54,8 @@ export type CalendarProps = {
 
 /** A theme-aware calendar grid with explicit month/year navigation. */
 export function Calendar({ selected, onSelect, minDate, maxDate, className }: CalendarProps) {
+  useTranslation()
+  const months = Array.from({ length: 12 }, (_, index) => new Intl.DateTimeFormat(currentLanguage(), { month: 'short' }).format(new Date(2024, index, 1)))
   const [month, setMonth] = useState(() => firstOfMonth(clampDate(selected ?? new Date(), minDate, maxDate)))
   const [monthYearOpen, setMonthYearOpen] = useState(false)
 
@@ -89,33 +92,32 @@ export function Calendar({ selected, onSelect, minDate, maxDate, className }: Ca
   const yearMin = firstMonth?.getFullYear() ?? MIN_YEAR
   const yearMax = lastMonth?.getFullYear() ?? MAX_YEAR
 
-  return <section className={`cv-calendar${className ? ` ${className}` : ''}`} aria-label="Calendar">
+  return <section className={`cv-calendar${className ? ` ${className}` : ''}`} aria-label={tx("Calendar")}>
     <header className="cv-calendar__header">
-      <button className="cv-calendar__nav-button" type="button" aria-label="Previous month" disabled={!canGoPrevious} onClick={() => setCalendarMonth(month.getFullYear(), month.getMonth() - 1)}>
+      <button className="cv-calendar__nav-button" type="button" aria-label={tx("Previous month")} disabled={!canGoPrevious} onClick={() => setCalendarMonth(month.getFullYear(), month.getMonth() - 1)}>
         <ChevronLeft size={17} aria-hidden="true" />
       </button>
-      <button className="cv-calendar__month-trigger" type="button" aria-expanded={monthYearOpen} aria-label={`Choose month and year, ${month.toLocaleString('en-US', { month: 'long', year: 'numeric' })}`} onClick={() => setMonthYearOpen((open) => !open)}>
-        {month.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
+      <button className="cv-calendar__month-trigger" type="button" aria-expanded={monthYearOpen} aria-label={`${tx('Choose month and year')}, ${formatDate(month, { month: 'long', year: 'numeric' })}`} onClick={() => setMonthYearOpen((open) => !open)}>
+        {formatDate(month, { month: 'long', year: 'numeric' })}
         <ChevronDown size={14} aria-hidden="true" />
       </button>
-      <button className="cv-calendar__nav-button" type="button" aria-label="Next month" disabled={!canGoNext} onClick={() => setCalendarMonth(month.getFullYear(), month.getMonth() + 1)}>
+      <button className="cv-calendar__nav-button" type="button" aria-label={tx("Next month")} disabled={!canGoNext} onClick={() => setCalendarMonth(month.getFullYear(), month.getMonth() + 1)}>
         <ChevronRight size={17} aria-hidden="true" />
       </button>
     </header>
 
-    {monthYearOpen && <section className="cv-calendar__month-picker" aria-label="Choose month and year">
+    {monthYearOpen && <section className="cv-calendar__month-picker" aria-label={tx("Choose month and year")}>
       <div className="cv-calendar__year-control">
-        <button type="button" aria-label="Previous year" disabled={month.getFullYear() <= yearMin} onClick={() => setCalendarMonth(month.getFullYear() - 1, month.getMonth())}><ChevronLeft size={15} aria-hidden="true" /></button>
-        <label className="cv-calendar__year-label">Year
-          <input key={month.getFullYear()} type="number" inputMode="numeric" min={yearMin} max={yearMax} defaultValue={month.getFullYear()} aria-label="Calendar year" onChange={(event) => {
+        <button type="button" aria-label={tx("Previous year")} disabled={month.getFullYear() <= yearMin} onClick={() => setCalendarMonth(month.getFullYear() - 1, month.getMonth())}><ChevronLeft size={15} aria-hidden="true" /></button>
+        <label className="cv-calendar__year-label">{tx("Year")}<input key={month.getFullYear()} type="number" inputMode="numeric" min={yearMin} max={yearMax} defaultValue={month.getFullYear()} aria-label={tx("Calendar year")} onChange={(event) => {
             const nextYear = Number(event.currentTarget.value)
             if (Number.isInteger(nextYear) && nextYear >= yearMin && nextYear <= yearMax) setCalendarMonth(nextYear, month.getMonth())
           }} onBlur={(event) => { event.currentTarget.value = String(month.getFullYear()) }} />
         </label>
-        <button type="button" aria-label="Next year" disabled={month.getFullYear() >= yearMax} onClick={() => setCalendarMonth(month.getFullYear() + 1, month.getMonth())}><ChevronRight size={15} aria-hidden="true" /></button>
+        <button type="button" aria-label={tx("Next year")} disabled={month.getFullYear() >= yearMax} onClick={() => setCalendarMonth(month.getFullYear() + 1, month.getMonth())}><ChevronRight size={15} aria-hidden="true" /></button>
       </div>
-      <div className="cv-calendar__month-grid" role="group" aria-label="Months">
-        {MONTHS.map((name, index) => <button key={name} type="button" className="cv-calendar__month-option" aria-pressed={month.getMonth() === index} disabled={!canShowMonth(index)} onClick={() => { setCalendarMonth(month.getFullYear(), index); setMonthYearOpen(false) }}>{name.slice(0, 3)}</button>)}
+      <div className="cv-calendar__month-grid" role="group" aria-label={tx("Months")}>
+        {months.map((name, index) => <button key={index} type="button" className="cv-calendar__month-option" aria-pressed={month.getMonth() === index} disabled={!canShowMonth(index)} onClick={() => { setCalendarMonth(month.getFullYear(), index); setMonthYearOpen(false) }}>{name}</button>)}
       </div>
     </section>}
 
@@ -153,8 +155,8 @@ export function Calendar({ selected, onSelect, minDate, maxDate, className }: Ca
     />
 
     <footer className="cv-calendar__footer">
-      <button type="button" className="cv-calendar__footer-button" disabled={!selected} onClick={() => onSelect(undefined)}>Clear</button>
-      <button type="button" className="cv-calendar__footer-button" disabled={Boolean((minDate && today < minDate) || (maxDate && today > maxDate))} onClick={() => onSelect(today)}>Today</button>
+      <button type="button" className="cv-calendar__footer-button" disabled={!selected} onClick={() => onSelect(undefined)}>{tx("Clear")}</button>
+      <button type="button" className="cv-calendar__footer-button" disabled={Boolean((minDate && today < minDate) || (maxDate && today > maxDate))} onClick={() => onSelect(today)}>{tx("Today")}</button>
     </footer>
   </section>
 }
@@ -195,7 +197,7 @@ export function DatePicker({ value, onChange, id, ariaLabel, placeholder = 'DD/M
           <ChevronDown className="cv-date-picker__chevron" size={15} aria-hidden="true" />
         </button>
       </Popover.Trigger>
-      {clearable && selectedDate && <button className="cv-date-picker__clear" type="button" aria-label="Clear date" disabled={isDisabled} onClick={() => onChange('')}><X size={14} aria-hidden="true" /></button>}
+      {clearable && selectedDate && <button className="cv-date-picker__clear" type="button" aria-label={tx("Clear date")} disabled={isDisabled} onClick={() => onChange('')}><X size={14} aria-hidden="true" /></button>}
     </div>
     <Popover.Portal>
       <Popover.Content className="cv-date-picker__popover" aria-label={ariaLabel ? `Choose ${ariaLabel.toLowerCase()}` : 'Choose date'} side="bottom" align="start" sideOffset={6} collisionPadding={12} avoidCollisions>
@@ -218,9 +220,9 @@ export type DateRangePickerProps = {
 
 /** Two coordinated date controls; each boundary remains independently clearable. */
 export function DateRangePicker({ fromValue, toValue, onFromChange, onToChange, disabled = false, className, fromLabel = 'From', toLabel = 'To', ...props }: DateRangePickerProps) {
-  return <div {...props} className={`cv-date-range-picker${className ? ` ${className}` : ''}`} role="group" aria-label="Date range">
+  return <div {...props} className={`cv-date-range-picker${className ? ` ${className}` : ''}`} role="group" aria-label={tx("Date range")}>
     <label className="cv-date-range-picker__field">{fromLabel}<DatePicker value={fromValue} onChange={onFromChange} ariaLabel={fromLabel} maxDate={toValue || undefined} disabled={disabled} /></label>
-    <span className="cv-date-range-picker__separator" aria-hidden="true">to</span>
+    <span className="cv-date-range-picker__separator" aria-hidden="true">{tx("to")}</span>
     <label className="cv-date-range-picker__field">{toLabel}<DatePicker value={toValue} onChange={onToChange} ariaLabel={toLabel} minDate={fromValue || undefined} disabled={disabled} /></label>
   </div>
 }

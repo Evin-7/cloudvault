@@ -1,6 +1,7 @@
 import { CircleCheck, CircleX, Info, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { normalizeApiError } from './apiErrors'
+import { tx } from '../i18n'
 
 const recentErrors = new Map<string, number>()
 
@@ -10,10 +11,10 @@ function dedupeKey(message: string) {
 
 export const feedback = {
   success(message: string, id?: string | number) {
-    toast.success(message, { id, duration: 3600 })
+    toast.success(tx(message), { id, duration: 3600 })
   },
   error(error: unknown, fallback?: string, id?: string | number) {
-    const message = normalizeApiError(error, fallback)
+    const message = tx(normalizeApiError(error, fallback))
     const key = dedupeKey(message)
     const now = Date.now()
     const lastShown = recentErrors.get(key)
@@ -27,13 +28,13 @@ export const feedback = {
     toast.error(message, { id: id ?? key, duration: 7000 })
   },
   warning(message: string) {
-    toast.warning(message, { duration: 5000 })
+    toast.warning(tx(message), { duration: 5000 })
   },
   info(message: string) {
-    toast.info(message, { duration: 4000 })
+    toast.info(tx(message), { duration: 4000 })
   },
   loading(message: string, id?: string | number) {
-    return toast.loading(message, { id })
+    return toast.loading(tx(message), { id })
   },
   dismiss(id?: string | number) {
     toast.dismiss(id)

@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useAuth } from './auth'
+import { currentLanguage } from './i18n'
 
 export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api/v1', withCredentials: true, timeout: 30_000 })
 export const AUTH_REQUEST_TIMEOUT_MS = 120_000
@@ -83,6 +84,7 @@ export const formatBytes = (value: number) => {
   if (!value) return '0 B'
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
   const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1)
-  return `${(value / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`
+  const amount = new Intl.NumberFormat(currentLanguage(), { minimumFractionDigits: index ? 1 : 0, maximumFractionDigits: index ? 1 : 0 }).format(value / 1024 ** index)
+  return `${amount} ${units[index]}`
 }
 export const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()

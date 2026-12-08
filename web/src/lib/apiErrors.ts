@@ -15,12 +15,24 @@ const statusMessages: Record<number, string> = {
   503: 'CloudVault is temporarily unavailable. Please try again shortly.',
 }
 
+const safeConflictMessages = new Map<string, string>([
+  ['This document is under legal hold and cannot be moved to trash', 'This document is protected by a legal hold. Release the hold before moving it to trash.'],
+  ['This document cannot be changed from its current state', 'The document status changed. Refresh the page and try again.'],
+])
+
 /** Convert network and HTTP failures to short, safe messages without exposing server details. */
 export function normalizeApiError(error: unknown, fallback?: string): string {
   if (axios.isAxiosError(error)) {
     if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return 'The request timed out. Please try again.'
     const status = error.response?.status
     if (status === 401 && error.config?.url?.includes('/auth/login')) return 'Email or password is incorrect. Check your details and try again.'
+    if (status === 409) {
+      const data = error.response?.data as { message?: unknown } | undefined
+      if (typeof data?.message === 'string') {
+        const safeMessage = safeConflictMessages.get(data.message)
+        if (safeMessage) return safeMessage
+      }
+    }
     if (status) return statusMessages[status] ?? (status >= 500 ? statusMessages[500] : 'The request could not be completed. Please try again.')
     return 'Unable to reach CloudVault. Check your connection and try again.'
   }

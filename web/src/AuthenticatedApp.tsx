@@ -345,6 +345,10 @@ function DocumentsPage({ collection }: { collection?: string }) {
 
   async function runAction(action: string, documents: DocumentItem[]) {
     if (!documents.length) return
+    if (action === 'trash' && documents.some((document) => document.legalHold)) {
+      feedback.warning(tx("Some selected documents are protected by a legal hold. Release their holds before moving them to trash."))
+      return
+    }
     if (action === 'purge') {
       const document = documents[0]
       if (!document || !canPurge || document.legalHold) return
@@ -472,6 +476,8 @@ function DocumentsPage({ collection }: { collection?: string }) {
   }
 
   const documents = query.data?.items ?? []
+  const selectedDocuments = documents.filter((document) => selected.includes(document.id))
+  const selectedHasLegalHold = selectedDocuments.some((document) => document.legalHold)
   const emptyState = folderId
     ? debounced.trim()
       ? getDocumentEmptyState(collection, debounced)
@@ -521,7 +527,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
       <b>{selected.length}{" "}{tx("selected")}</b>
       {collection === 'archive' ? <button onClick={() => mutation.mutate({ action: 'restore', ids: selected })}><FileArchive size={15} />{" "}{tx("Restore")}</button>
         : collection === 'trash' ? <button onClick={() => mutation.mutate({ action: 'restore-trash', ids: selected })}><Check size={15} />{" "}{tx("Restore from trash")}</button>
-          : <><button onClick={() => void runAction('archive', documents.filter((doc) => selected.includes(doc.id)))}><Archive size={15} />{" "}{tx("Archive")}</button><button onClick={() => void runAction('trash', documents.filter((doc) => selected.includes(doc.id)))}><Trash2 size={15} />{" "}{tx("Move to trash")}</button></>}
+          : <><button onClick={() => void runAction('archive', selectedDocuments)}><Archive size={15} />{" "}{tx("Archive")}</button><button disabled={selectedHasLegalHold} title={selectedHasLegalHold ? tx("Some selected documents are protected by a legal hold. Release their holds before moving them to trash.") : undefined} onClick={() => void runAction('trash', selectedDocuments)}><Trash2 size={15} />{" "}{tx("Move to trash")}</button>{selectedHasLegalHold && <span className="bulk-protection-note">{tx("Some selected documents are protected by a legal hold. Release their holds before moving them to trash.")}</span>}</>}
       <button className="bulk-clear" onClick={() => setSelected([])}>{tx("Clear selection")}</button>
     </div>}
     {showEmptyState ? <EmptyState {...emptyState} /> : <div className="panel document-panel">
@@ -613,7 +619,8 @@ function documentActions(document: DocumentItem, canPurge: boolean, onAction?: (
   if (document.status === 'ARCHIVED') items.push({ label: tx("Restore to active"), icon: <FileArchive size={14} />, onSelect: () => onAction?.('restore', document) })
   if (document.status === 'TRASHED') items.push({ label: tx("Restore from trash"), icon: <Check size={14} />, onSelect: () => onAction?.('restore-trash', document) })
   if (document.status === 'TRASHED' && canPurge && !document.legalHold) items.push({ label: tx("Delete permanently"), icon: <Trash2 size={14} />, onSelect: () => onAction?.('purge', document), destructive: true })
-  if (document.status !== 'TRASHED') items.push({ label: tx("Move to trash"), icon: <Trash2 size={14} />, onSelect: () => onAction?.('trash', document), destructive: true })
+  if (document.legalHold) items.push({ label: tx("Protected by legal hold"), icon: <ShieldCheck size={14} />, onSelect: () => undefined, disabled: true })
+  else if (document.status !== 'TRASHED') items.push({ label: tx("Move to trash"), icon: <Trash2 size={14} />, onSelect: () => onAction?.('trash', document), destructive: true })
   if (document.status !== 'TRASHED') items.push({ label: document.starred ? 'Remove favorite' : 'Add to favorites', icon: <Star size={14} />, onSelect: () => onAction?.(document.starred ? 'unfavorite' : 'favorite', document) })
   return items
 }
@@ -724,6 +731,10 @@ function DocumentDetailsPage() {
   }
   async function confirmLifecycleAction(action: 'archive' | 'restore' | 'trash' | 'restore-trash') {
     if (!document || lifecycle.isPending) return
+    if (action === 'trash' && document.legalHold) {
+      feedback.warning(tx("This document is protected by a legal hold. Release the hold before moving it to trash."))
+      return
+    }
     const subject = `“${document.name}”`
     const prompt = action === 'trash'
       ? { title: tx("Move to trash?"), description: `Move ${subject} to trash? You can restore it later.`, confirmLabel: tx("Move to trash"), variant: 'danger' as const }
@@ -785,9 +796,10 @@ function DocumentDetailsPage() {
     { label: tx("Download"), icon: <ArrowDownToLine size={15} />, onSelect: () => void download() },
     ...(canEdit && document.status === 'ACTIVE' ? [{ label: tx("Archive"), icon: <Archive size={15} />, disabled: lifecycle.isPending, onSelect: () => void confirmLifecycleAction('archive') }] : []),
     ...(canEdit && document.status === 'ARCHIVED' ? [{ label: tx("Restore"), icon: <FileArchive size={15} />, disabled: lifecycle.isPending, onSelect: () => void confirmLifecycleAction('restore') }] : []),
-    ...(canEdit && document.status !== 'TRASHED' ? [{ label: tx("Move to trash"), icon: <Trash2 size={15} />, disabled: lifecycle.isPending, destructive: true, onSelect: () => void confirmLifecycleAction('trash') }] : []),
+    ...(document.legalHold ? [{ label: tx("Protected by legal hold"), icon: <ShieldCheck size={15} />, disabled: true, onSelect: () => undefined }] : []),
+    ...(canEdit && document.status !== 'TRASHED' && !document.legalHold ? [{ label: tx("Move to trash"), icon: <Trash2 size={15} />, disabled: lifecycle.isPending, destructive: true, onSelect: () => void confirmLifecycleAction('trash') }] : []),
     ...(document.status === 'TRASHED' ? [{ label: tx("Restore"), icon: <Check size={15} />, onSelect: () => void confirmLifecycleAction('restore-trash') }] : []),
-    ...(document.status === 'TRASHED' && user?.role === 'ADMIN' ? [{ label: tx("Delete permanently"), icon: <Trash2 size={15} />, destructive: true, onSelect: () => void permanentlyDelete() }] : []),
+    ...(document.status === 'TRASHED' && user?.role === 'ADMIN' && !document.legalHold ? [{ label: tx("Delete permanently"), icon: <Trash2 size={15} />, destructive: true, onSelect: () => void permanentlyDelete() }] : []),
   ]
   return <div className="page-enter document-details-page">
     <header className="document-details-header">
@@ -802,9 +814,10 @@ function DocumentDetailsPage() {
         <button className="button secondary" onClick={() => void download()}><ArrowDownToLine size={15} />{" "}{tx("Download")}</button>
         {canEdit && document.status === 'ACTIVE' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('archive')}><Archive size={15} />{" "}{tx("Archive")}</button>}
         {canEdit && document.status === 'ARCHIVED' && <button className="button secondary" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('restore')}><FileArchive size={15} />{" "}{tx("Restore")}</button>}
-        {canEdit && document.status !== 'TRASHED' && <button className="button danger-button" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('trash')}><Trash2 size={15} />{" "}{tx("Move to trash")}</button>}
+        {canEdit && document.status !== 'TRASHED' && !document.legalHold && <button className="button danger-button" disabled={lifecycle.isPending} onClick={() => void confirmLifecycleAction('trash')}><Trash2 size={15} />{" "}{tx("Move to trash")}</button>}
+        {document.legalHold && <span className="detail-legal-hold-note" role="note" title={tx("This document is protected by a legal hold. Release the hold before moving it to trash.")}><ShieldCheck size={15} />{tx("Protected by legal hold")}</span>}
         {document.status === 'TRASHED' && <button className="button secondary" onClick={() => void confirmLifecycleAction('restore-trash')}><Check size={15} />{" "}{tx("Restore")}</button>}
-        {document.status === 'TRASHED' && user?.role === 'ADMIN' && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} />{" "}{tx("Delete permanently")}</button>}
+        {document.status === 'TRASHED' && user?.role === 'ADMIN' && !document.legalHold && <button className="button danger-button" onClick={() => void permanentlyDelete()}><Trash2 size={15} />{" "}{tx("Delete permanently")}</button>}
       </div>
     </header>
     <div className="document-detail-layout">

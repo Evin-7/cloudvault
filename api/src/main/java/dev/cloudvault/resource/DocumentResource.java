@@ -14,6 +14,7 @@ import dev.cloudvault.storage.UploadMetadata;
 import dev.cloudvault.storage.UploadValidator;
 import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -211,6 +212,7 @@ public class DocumentResource {
     }
 
     @POST @Path("/bulk/{action}") @RolesAllowed({"ADMIN", "MANAGER", "EMPLOYEE"}) @Consumes(MediaType.APPLICATION_JSON) @Produces(MediaType.APPLICATION_JSON)
+    @Transactional
     public List<DocumentView> bulk(@PathParam("action") String action, List<UUID> ids) {
         if (ids == null || ids.isEmpty() || ids.size() > 100) throw new ApiException(Response.Status.BAD_REQUEST, "Select between 1 and 100 documents");
         if (!List.of("archive", "restore", "trash", "restore-trash").contains(action)) throw new ApiException(Response.Status.BAD_REQUEST, "This bulk action is not supported");

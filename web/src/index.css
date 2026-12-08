@@ -844,3 +844,5 @@ textarea,
 
 .page-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 @media(max-width:760px){.page-heading{flex-wrap:wrap}.page-heading-actions{width:100%;justify-content:flex-start}}
+.bulk-bar .bulk-protection-note{max-width:300px;color:var(--muted);font-size:var(--text-xs);line-height:1.35}
+.detail-legal-hold-note{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--surface);color:var(--muted);font-size:var(--text-sm);white-space:nowrap}

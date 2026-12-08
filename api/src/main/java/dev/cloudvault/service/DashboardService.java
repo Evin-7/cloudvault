@@ -36,9 +36,9 @@ public class DashboardService {
         long users = ((Number) stats[5]).longValue();
         List<DocumentView> recent = StoredDocument.<StoredDocument>find("organization.id = ?1 and status = ?2 order by coalesce(lastAccessedAt, createdAt) desc", organizationId, DocumentStatus.ACTIVE.name())
                 .page(0, 5).list().stream().map(DocumentView::from).toList();
-        @SuppressWarnings("unchecked") List<Object[]> monthlyRows = entityManager.createNativeQuery("select to_char(date_trunc('month', created_at), 'Mon') as month, count(*) from documents where organization_id = :org and created_at >= date_trunc('month', current_date) - interval '" + (window - 1) + " months' group by date_trunc('month', created_at) order by date_trunc('month', created_at)")
+        @SuppressWarnings("unchecked") List<Object[]> monthlyRows = entityManager.createNativeQuery("select to_char(date_trunc('month', created_at), 'YYYY-MM') as year_month, to_char(date_trunc('month', created_at), 'Mon') as month, count(*) from documents where organization_id = :org and created_at >= date_trunc('month', current_date) - interval '" + (window - 1) + " months' group by date_trunc('month', created_at) order by date_trunc('month', created_at)")
                 .setParameter("org", organizationId).getResultList();
-        List<DashboardView.MonthlyUploads> monthly = monthlyRows.stream().map(row -> new DashboardView.MonthlyUploads((String) row[0], ((Number) row[1]).longValue())).toList();
+        List<DashboardView.MonthlyUploads> monthly = monthlyRows.stream().map(row -> new DashboardView.MonthlyUploads((String) row[0], ((String) row[1]).trim(), ((Number) row[2]).longValue())).toList();
         @SuppressWarnings("unchecked") List<Object[]> categories = entityManager.createNativeQuery("select category, count(*) from documents where organization_id = :org and status <> 'TRASHED' group by category order by count(*) desc limit 5")
                 .setParameter("org", organizationId).getResultList();
         List<DashboardView.CategoryCount> counts = categories.stream().map(row -> new DashboardView.CategoryCount((String) row[0], ((Number) row[1]).longValue())).toList();

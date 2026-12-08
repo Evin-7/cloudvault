@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { tx } from './i18n'
-import { currentLanguage, formatNumber } from './i18n'
+import { tx, formatNumber } from './i18n'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Dashboard } from './api'
@@ -24,14 +24,20 @@ export default function DashboardCharts({ data, loading, months, onMonthsChange 
   onMonthsChange: (months: number) => void
 }) {
   const [today] = useState(() => new Date())
+  const { i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage || 'en'
   const activity = useMemo(() => {
     const firstMonth = new Date(today.getFullYear(), today.getMonth() - months + 1, 1)
+    const uploadsByMonth = new Map(data?.monthlyUploads.flatMap((item) => item.yearMonth ? [[item.yearMonth, item.count] as const] : []) ?? [])
+    const legacyUploadsByMonth = new Map(data?.monthlyUploads.flatMap((item) => item.month ? [[item.month, item.count] as const] : []) ?? [])
     return Array.from({ length: months }, (_, index) => {
       const date = new Date(firstMonth.getFullYear(), firstMonth.getMonth() + index, 1)
-      const label = new Intl.DateTimeFormat(currentLanguage(), { month: 'short' }).format(date)
-      return { month: label, count: data?.monthlyUploads.find((item) => item.month === label)?.count ?? 0 }
+      const yearMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      const label = new Intl.DateTimeFormat(locale, { month: 'short', ...(months === 12 ? { year: '2-digit' } : {}) }).format(date)
+      const legacyLabel = new Intl.DateTimeFormat('en', { month: 'short' }).format(date)
+      return { month: label, count: uploadsByMonth.get(yearMonth) ?? legacyUploadsByMonth.get(legacyLabel) ?? 0 }
     })
-  }, [data, months, today])
+  }, [data, locale, months, today])
   const categoryCounts = data?.categoryCounts ?? []
   const positiveCategories = categoryCounts.flatMap((category, index) => category.count > 0
     ? [{ ...category, color: categoryColors[index % categoryColors.length] }]

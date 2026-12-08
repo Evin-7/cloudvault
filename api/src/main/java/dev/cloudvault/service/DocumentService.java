@@ -278,6 +278,22 @@ public class DocumentService {
     @Transactional
     public List<String> queuePermanentDeletion(UUID organizationId, UserAccount actor, UUID id) {
         StoredDocument document = requireDocument(organizationId, id);
+        return queuePermanentDeletion(document, organizationId, actor);
+    }
+
+    @Transactional
+    public TrashClearResult clearTrash(UUID organizationId, UserAccount actor) {
+        long retainedOnLegalHold = StoredDocument.count(
+                "organization.id = ?1 and status = ?2 and legalHold = true",
+                organizationId, DocumentStatus.TRASHED.name());
+        List<StoredDocument> eligible = StoredDocument.find(
+                "organization.id = ?1 and status = ?2 and legalHold = false order by createdAt, id",
+                organizationId, DocumentStatus.TRASHED.name()).list();
+        for (StoredDocument document : eligible) queuePermanentDeletion(document, organizationId, actor);
+        return new TrashClearResult(eligible.size(), retainedOnLegalHold);
+    }
+
+    private List<String> queuePermanentDeletion(StoredDocument document, UUID organizationId, UserAccount actor) {
         if (!DocumentStatus.TRASHED.name().equals(document.status)) throw new ApiException(Response.Status.CONFLICT, "Move the document to trash before permanently deleting it");
         if (document.legalHold) throw new ApiException(Response.Status.CONFLICT, "A document under legal hold cannot be permanently deleted");
         List<String> keys = new ArrayList<>(); keys.add(document.objectKey);
@@ -286,13 +302,15 @@ public class DocumentService {
         for (String key : keys) {
             if (DeletionQueueItem.find("objectKey", key).firstResult() == null) { DeletionQueueItem queue = new DeletionQueueItem(); queue.id = UUID.randomUUID(); queue.objectKey = key; queue.persist(); }
         }
-        ArchiveHistory.<ArchiveHistory>find("document.id = ?1", id).list().forEach(ArchiveHistory::delete);
+        ArchiveHistory.<ArchiveHistory>find("document.id = ?1", document.id).list().forEach(ArchiveHistory::delete);
         versions.forEach(DocumentVersion::delete);
         audit.record(document.organization, actor, actor.fullName, "DOCUMENT_PERMANENTLY_DELETED", "DOCUMENT", document.id, document.name, "SUCCESS");
         entityManager.flush();
         document.delete();
         return keys;
     }
+
+    public record TrashClearResult(long permanentlyDeleted, long retainedOnLegalHold) {}
 
     @Transactional
     public List<StoredDocument> forRetention(UUID organizationId, String category, LocalDate cutoff) {

@@ -197,6 +197,12 @@ public class DocumentResource {
         return Response.noContent().build();
     }
 
+    @DELETE @Path("/trash") @RolesAllowed("ADMIN") @Produces(MediaType.APPLICATION_JSON)
+    public ClearTrashResponse clearTrash() {
+        DocumentService.TrashClearResult result = documents.clearTrash(actor.organizationId(), actor.user());
+        return new ClearTrashResponse(result.permanentlyDeleted(), result.retainedOnLegalHold());
+    }
+
     @GET @Path("/{id}/presigned-download") @Produces(MediaType.APPLICATION_JSON)
     public PresignedUrl presignedDownload(@PathParam("id") UUID id) {
         DocumentView document = documents.get(actor.organizationId(), id);
@@ -215,6 +221,8 @@ public class DocumentResource {
         try { storage.put(key, file.uploadedFile(), metadata.contentType(), metadata.sha256()); }
         catch (RuntimeException error) { LOG.errorf("Object upload failed (%s)", error.getClass().getSimpleName()); throw new ApiException(Response.Status.BAD_GATEWAY, "The file could not be stored. Please retry."); }
     }
+
+    public record ClearTrashResponse(long permanentlyDeleted, long retainedOnLegalHold) {}
     private void cleanupFailedUpload(String key, RuntimeException original) {
         try { storage.delete(key); }
         catch (RuntimeException cleanup) { LOG.errorf("Upload compensation failed (%s)", cleanup.getClass().getSimpleName()); original.addSuppressed(cleanup); }

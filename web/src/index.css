@@ -841,3 +841,6 @@ textarea,
     display: none;
   }
 }
+
+.page-heading-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){.page-heading{flex-wrap:wrap}.page-heading-actions{width:100%;justify-content:flex-start}}

@@ -262,6 +262,7 @@ function DocumentsPage({ collection }: { collection?: string }) {
   const [createdBefore, setCreatedBefore] = useState('')
   const [sortBy, setSortBy] = useState('createdAt')
   const [sortDirection, setSortDirection] = useState('desc')
+  const [clearTrashPending, setClearTrashPending] = useState(false)
   const queryClient = useQueryClient()
   const currentUser = useAuth((state) => state.user)
   const canPurge = currentUser?.role === 'ADMIN'
@@ -296,6 +297,11 @@ function DocumentsPage({ collection }: { collection?: string }) {
     queryFn: async () => (await api.get<Page<DocumentItem>>('/documents', { params })).data,
     placeholderData: (previous) => previous,
   })
+  const trashSummaryQuery = useQuery({
+    queryKey: ['documents', 'trash-clear-summary'],
+    queryFn: async () => (await api.get<Page<DocumentItem>>('/documents', { params: { page: 0, size: 1, collection: 'trash' } })).data,
+    enabled: collection === 'trash' && canPurge,
+  })
   const mutation = useMutation({
     mutationFn: async ({ action, ids }: { action: string; ids: string[] }) => api.post('/documents/bulk/' + action, ids),
     onSuccess: () => {
@@ -308,6 +314,34 @@ function DocumentsPage({ collection }: { collection?: string }) {
     },
     onError: (error) => feedback.error(error, tx("Could not update the documents")),
   })
+
+  async function clearTrash() {
+    const count = trashSummaryQuery.data?.total ?? 0
+    if (!canPurge || collection !== 'trash' || count < 1 || clearTrashPending) return
+    await confirm({
+      title: tx('Clear trash permanently?'),
+      description: tx('Permanently delete all {{count}} items currently in Trash? This cannot be undone. Items under legal hold will remain.', { count }),
+      confirmLabel: tx('Clear trash'),
+      variant: 'danger',
+      onConfirm: async () => {
+        setClearTrashPending(true)
+        try {
+          const { data: result } = await api.delete<{ permanentlyDeleted: number; retainedOnLegalHold: number }>('/documents/trash')
+          void queryClient.invalidateQueries({ queryKey: ['documents'] })
+          void queryClient.invalidateQueries({ queryKey: ['folders'] })
+          void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+          void queryClient.invalidateQueries({ queryKey: ['workspace-summary'] })
+          setSelected([])
+          feedback.success(tx('Trash cleanup complete: {{deleted}} deleted, {{held}} on legal hold remain.', { deleted: result.permanentlyDeleted, held: result.retainedOnLegalHold }))
+        } catch (error) {
+          feedback.error(error, tx('Trash could not be cleared'))
+          throw error
+        } finally {
+          setClearTrashPending(false)
+        }
+      },
+    })
+  }
 
   async function runAction(action: string, documents: DocumentItem[]) {
     if (!documents.length) return
@@ -448,7 +482,10 @@ function DocumentsPage({ collection }: { collection?: string }) {
   return <div className="page-enter">
     <div className="page-heading">
       <div><span className="eyebrow">{folderId ? tx("Folder") : tx("Document library")}</span><h1>{folderId ? tx("Folder contents") : viewConfig.title}</h1><p>{folderId ? tx("Files in this folder. Uploads from here will be saved to this folder.") : viewConfig.description}</p></div>
-      {viewConfig.upload && <button className="button primary" onClick={() => setShowUpload(true)}><Upload size={16} />{" "}{tx("Upload files")}</button>}
+      <div className="page-heading-actions">
+        {collection === 'trash' && canPurge && (trashSummaryQuery.data?.total ?? 0) > 0 && <button className="button danger-button" disabled={clearTrashPending} onClick={() => void clearTrash()}><Trash2 size={15} />{" "}{tx('Clear trash')}</button>}
+        {viewConfig.upload && <button className="button primary" onClick={() => setShowUpload(true)}><Upload size={16} />{" "}{tx("Upload files")}</button>}
+      </div>
     </div>
     <div className="library-toolbar">
       <div className="library-search"><Search size={16} /><input aria-label={tx("Search documents")} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tx("Search by name, description or tag…")} /><kbd>/</kbd></div>

@@ -59,7 +59,7 @@ export type Page<T> = { items: T[]; total: number; page: number; size: number }
 export type Folder = { id: string; name: string; parentId?: string; documentCount: number; updatedAt: string }
 export type Dashboard = {
   totalDocuments: number; activeDocuments: number; archivedDocuments: number; storageUsedBytes: number; storageLimitBytes: number
-  totalUsers: number; recentDocuments: DocumentItem[]; monthlyUploads: { month: string; count: number }[]; categoryCounts: { name: string; count: number }[]; fileTypeCounts: { name: string; count: number }[]
+  totalUsers: number; recentDocuments: DocumentItem[]; monthlyUploads: { yearMonth?: string; month?: string; count: number }[]; categoryCounts: { name: string; count: number }[]; fileTypeCounts: { name: string; count: number }[]
 }
 export type Notification = { id: string; title: string; body: string; type: string; read: boolean; createdAt: string }
 export type NotificationPage = { page: Page<Notification>; unreadCount: number }

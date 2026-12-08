@@ -73,7 +73,11 @@ export function currentLanguage(): LanguageCode {
 
 export function formatDate(value: Date | string | number, options?: Intl.DateTimeFormatOptions): string {
   const date = value instanceof Date ? value : typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value)
-  return new Intl.DateTimeFormat(currentLanguage(), options).format(date)
+  // The date picker and its user-facing placeholder use day-first dates. Use
+  // an explicit English region so the generic `en` locale cannot switch to
+  // month-first formatting in CI browsers or other US-default environments.
+  const locale = currentLanguage() === 'en' ? 'en-GB' : currentLanguage()
+  return new Intl.DateTimeFormat(locale, options).format(date)
 }
 
 export function formatDateTime(value: Date | string | number, options?: Intl.DateTimeFormatOptions): string {
